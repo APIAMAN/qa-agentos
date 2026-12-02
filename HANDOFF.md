@@ -1,8 +1,9 @@
 # HANDOFF: M3 (Bug Analyzer, reports, eval gates)
 
-Branch `feat/m3-reliability`, **uncommitted**. Plan, status and evidence: [docs/m3/PLAN.md](docs/m3/PLAN.md).
+Branch `feat/m3-bug-analyzer`, built on `feat/m3r-reliability` (PR-1) and submitted to `main` as PR-2.
+Plan, status and evidence: [docs/m3/PLAN.md](docs/m3/PLAN.md).
 Design: [docs/m3/BUG_ANALYZER.md](docs/m3/BUG_ANALYZER.md); evals and CI: [docs/m3/EVALS.md](docs/m3/EVALS.md).
-The M3-R reliability handoff follows below and is unchanged.
+The M3-R reliability handoff follows below.
 
 ## M3: what changed
 
@@ -39,10 +40,12 @@ pnpm install --frozen-lockfile && pnpm --filter web typecheck && pnpm --filter w
    verified live; `DUPLICATE_SIMILARITY_THRESHOLD=0.95`; HNSW index migration `0006_m3_bug_embedding_index`.
    Enabling embeddings in a deployment stays an operator decision (`EMBEDDINGS_ENABLED=true`, cost 0.15).
 2. Evals: GitHub Actions is deterministic only (D3, zero budget). AC1/AC4 run locally with
-   `evals/run.py --mode live|ac4 --allow-live` (docs/m3/EVALS.md §5). Blocked: `gemini-2.5-flash`
-   (agent) and `gemini-2.5-flash-lite` (judge) are 404 for this account; approve replacements
-   (`gemini-3.8-flash`, `gemini-3.5-flash-lite` reachable) with verified prices.
-3. Review and commit. Suggested split: reports (T1-T3), parser/agent/datasets (T4-T6), embeddings/bugs (T7-T9), evals/CI (T10-T11), docs.
+   `evals/run.py --mode live|ac4 --allow-live` (docs/m3/EVALS.md §5). The `judge` alias is
+   `gemini-3.5-flash-lite`. Blocked: the `classifier` alias (the Bug Analyzer's model) still points to
+   `gemini-2.5-flash`, which is 404 for this account; replacing it (candidate: `gemini-3.5-flash-lite`,
+   2/2 correct in the provisional comparison) and its `models.yaml` price needs approval.
+3. AC4 definition: the CI job is deterministic and cannot score a prompt-only degradation without a
+   model; either redefine AC4 as the local `--mode ac4` run or approve a model in CI (contradicts D3).
 
 ---
 

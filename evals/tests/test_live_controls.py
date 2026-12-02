@@ -104,7 +104,9 @@ async def test_transport_enforces_budget_and_pacing() -> None:
 
 
 def _run(args: List[str], env: Dict[str, str], out: Any) -> int:
-    with patch.dict("os.environ", env, clear=False):
+    # The runner refuses live modes under CI; start from a non-CI environment so these tests behave
+    # the same locally and on GitHub Actions. Tests that check the CI refusal set the variables explicitly.
+    with patch.dict("os.environ", {"GITHUB_ACTIONS": "", "CI": "", **env}, clear=False):
         return runner.main([*args, "--out", str(out)])
 
 
@@ -115,6 +117,7 @@ def test_live_modes_refuse_without_allow_live_ci_or_config(tmp_path: Any) -> Non
     with patch.object(httpx.AsyncHTTPTransport, "handle_async_request", no_network), patch("httpx.post", no_network):
         assert _run(["--mode", "live"], LIVE_ENV, tmp_path / "a.json") == runner.EXIT_NOT_RUN  # no --allow-live
         assert _run(["--mode", "ac4", "--allow-live"], {**LIVE_ENV, "GITHUB_ACTIONS": "true"}, tmp_path / "b.json") == runner.EXIT_NOT_RUN
+        assert _run(["--mode", "live", "--allow-live"], {**LIVE_ENV, "CI": "true"}, tmp_path / "b2.json") == runner.EXIT_NOT_RUN
         missing = {k: v for k, v in LIVE_ENV.items() if not k.startswith("EVAL_AGENT")}
         with patch.dict("os.environ", {"EVAL_AGENT_INPUT_COST_PER_1M": "", "EVAL_AGENT_OUTPUT_COST_PER_1M": ""}):
             assert _run(["--mode", "live", "--allow-live"], missing, tmp_path / "c.json") == runner.EXIT_NOT_RUN

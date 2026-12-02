@@ -51,12 +51,12 @@ jobs:
       EVAL_JUDGE_MODEL_KEY: ""
       LITELLM_MASTER_KEY: ""
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v10.3.3
         with:
-          version: "latest"
+          version: "0.13.9"
           enable-cache: true
 
       - name: Set up Python
@@ -82,8 +82,9 @@ jobs:
 
       - name: Upload results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: agent-evals-reference
           path: evals/results/
           if-no-files-found: warn
+          retention-days: 14

@@ -91,18 +91,23 @@ class CallBudget:
             self.stop_reason = f"spend cap reached ({self.total_cost:.6f} >= {self.max_cost_usd} USD)"
         if self.stop_reason:
             raise BudgetExceeded(f"evaluation stopped: {self.stop_reason}")
+        return self._pace_remaining()
+
+    def _pace_remaining(self) -> float:
         return max(0.0, self.min_interval_s - (time.monotonic() - self._last_call)) if self._last_call else 0.0
 
     def before_call_sync(self) -> None:
         wait = self._check()
-        if wait:
+        while wait:  # timers can wake a few ms early (Windows); re-check so the interval always holds
             time.sleep(wait)
+            wait = self._pace_remaining()
         self._last_call = time.monotonic()
 
     async def before_call(self) -> None:
         wait = self._check()
-        if wait:
+        while wait:  # timers can wake a few ms early (Windows); re-check so the interval always holds
             await asyncio.sleep(wait)
+            wait = self._pace_remaining()
         self._last_call = time.monotonic()
 
     def after_call(self, role: str, status_code: int, body: Any) -> None:

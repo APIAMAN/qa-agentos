@@ -1,0 +1,28 @@
+{
+  "classifier": {
+    "status": 200,
+    "model": "gemini-3.5-flash-lite",
+    "usage": {
+      "completion_tokens": 1,
+      "prompt_tokens": 8,
+      "total_tokens": 9,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    },
+    "error": null
+  },
+  "judge": {
+    "status": 200,
+    "model": "gemini-3.5-flash-lite",
+    "usage": {
+      "completion_tokens": 1,
+      "prompt_tokens": 8,
+      "total_tokens": 9,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    },
+    "error": null
+  }
+}
+budget: calls={'agent': 1, 'judge': 1, 'embedding': 0} estimated_usd={'agent': 5e-06, 'judge': 5e-06, 'embedding': 0.0} total=1e-05 stop=None
+exit 0 -> evals\results\acceptance-2026-12-02\preflight.json

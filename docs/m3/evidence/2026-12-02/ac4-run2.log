@@ -1,0 +1,48 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+2026-12-02 23:02:44 [warning  ] model_gateway_unreachable      capability=planner error_type=RemoteProtocolError gateway_model_key=classifier provider=gemini
+
+
+
+
+
+
+
+
+
+
+
+
+
+ac4: {"verdict": "FAIL: the gate did not separate baseline from weakened prompt", "baseline_exit": 1, "weakened_exit": 1}
+ac1_baseline: {"cases_evaluated": 14, "correct": 11, "accuracy": 0.7857, "model_generated": true, "verdict": "FAIL"}
+--- baseline
+FAILED   severity_accuracy       0.786 (min 0.9)
+PASSED   category_accuracy       0.786 (min 0.7)
+PASSED   signature_accuracy      1.000 (min 0.9)
+PASSED   grounding_rate          1.000 (min 1.0)
+PASSED   duplicate_recall        1.000 (min 1.0)
+PASSED   duplicate_precision     1.000 (min 1.0)
+PASSED   geval_faithfulness      0.993 (min 0.7)
+--- weakened
+FAILED   severity_accuracy       0.462 (min 0.9) - 1 case(s) produced no output: ['12-mailer-missing-config']
+FAILED   category_accuracy       0.077 (min 0.7) - 1 case(s) produced no output: ['12-mailer-missing-config']
+FAILED   signature_accuracy      0.000 (min 0.9) - 1 case(s) produced no output: ['12-mailer-missing-config']
+FAILED   grounding_rate          0.000 (min 1.0) - 1 case(s) produced no output: ['12-mailer-missing-config']
+FAILED   duplicate_recall        0.000 (min 1.0) - 1 case(s) produced no output: ['12-mailer-missing-config']
+NOT_RUN  duplicate_precision     1.000 (min 1.0) - 1 case(s) produced no output: ['12-mailer-missing-config']
+FAILED   geval_faithfulness      0.000 (min 0.7)
+budget: calls={'agent': 56, 'judge': 27, 'embedding': 0} estimated_usd={'agent': 0.039264, 'judge': 0.015194, 'embedding': 0.0} total=0.054458 stop=None
+exit 1 -> evals\results\acceptance-2026-12-02\ac4-run2.json

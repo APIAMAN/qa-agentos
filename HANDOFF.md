@@ -41,11 +41,11 @@ pnpm install --frozen-lockfile && pnpm --filter web typecheck && pnpm --filter w
    Enabling embeddings in a deployment stays an operator decision (`EMBEDDINGS_ENABLED=true`, cost 0.15).
 2. Evals: GitHub Actions is deterministic only (D3, zero budget). AC1/AC4 run locally with
    `evals/run.py --mode live|ac4 --allow-live` (docs/m3/EVALS.md §5). The `judge` alias is
-   `gemini-3.5-flash-lite`. Blocked: the `classifier` alias (the Bug Analyzer's model) still points to
-   `gemini-2.5-flash`, which is 404 for this account; replacing it (candidate: `gemini-3.5-flash-lite`,
-   2/2 correct in the provisional comparison) and its `models.yaml` price needs approval.
-3. AC4 definition: the CI job is deterministic and cannot score a prompt-only degradation without a
-   model; either redefine AC4 as the local `--mode ac4` run or approve a model in CI (contradicts D3).
+   `gemini-3.5-flash-lite`, and so is `classifier` (approved 2026-12-02). AC4 is the local `--mode ac4`
+   run (CI stays model-free).
+3. Real-model results (2026-12-02, docs/m3/evidence/2026-12-02/): AC1 **FAIL** (severity 11-12/14,
+   needs ≥ 0.90; cases 05 and 14 consistently medium→high); AC4 **FAIL** (weakened prompt caught, but the
+   baseline fails severity). Next: a decision on prompt severity guidance, label review or another model.
 
 ---
 

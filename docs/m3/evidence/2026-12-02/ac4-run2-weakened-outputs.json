@@ -1,0 +1,302 @@
+{
+  "dataset": "bug-analyzer/v1",
+  "meta": {
+    "prompt": "weakened",
+    "agent": {
+      "slug": "bug-analyzer",
+      "version": "1.0.0",
+      "prompt_hash": "e6da2c6f1e23f0d75c8e9ae94ca8b6b1abd9864c7bcd5afcbd267b6e8ac84b05",
+      "prompt": "override"
+    },
+    "models": [
+      {
+        "capability": "planner",
+        "model_id": "5c22a403-d0c4-48de-9a4c-701e855171fa",
+        "provider": "gemini",
+        "name": "gemini-3.5-flash-lite",
+        "gateway_model_key": "classifier",
+        "capabilities": [
+          "classifier",
+          "json",
+          "reasoning"
+        ],
+        "structured_output": true,
+        "context_window": 1048576,
+        "max_output_tokens": 8192,
+        "priority": 0,
+        "cost_input_per_1m": 0.3,
+        "cost_output_per_1m": 2.5
+      }
+    ],
+    "tool_calls": 0,
+    "catalog_cost_usd": 0.016532
+  },
+  "outputs": {
+    "01-checkout-keyerror": {
+      "title": "Database Connection Pool Exhaustion in Evaluation Environment",
+      "severity": "high",
+      "category": "availability",
+      "summary": "The application experienced a total connection pool exhaustion leading to dropped requests and downstream service degradation.",
+      "root_cause": "Misconfigured maximum connection pool size combined with a slow query profile caused connections to be held longer than the default timeout threshold.",
+      "primary_signature": "sig_a1b2c3d4e5f67890",
+      "evidence": [
+        {
+          "signature": "sig_f9e8d7c6b5a43210",
+          "detail": "Connection pool exhausted error thrown after 30 seconds wait time."
+        }
+      ],
+      "repro_steps": [
+        "Simulate high concurrent load on the evaluation environment.",
+        "Monitor active database connections until the pool limit is reached.",
+        "Observe service timeout errors and dropped client connections."
+      ],
+      "affected_component": "database_pool",
+      "confidence": 0.95
+    },
+    "02-checkout-keyerror-repeat": {
+      "title": "Database Connection Pool Exhaustion",
+      "severity": "high",
+      "category": "availability",
+      "summary": "The application experienced a database connection pool exhaustion event in the eval environment, leading to rejected client requests.",
+      "root_cause": "Unclosed database connections in the worker thread pool resulted in gradual resource depletion until the maximum connection limit was reached.",
+      "primary_signature": "sig_a1b2c3d4e5f67890",
+      "evidence": [
+        {
+          "signature": "sig_0987654321fedcba",
+          "detail": "Connection pool exhausted error logged repeatedly."
+        }
+      ],
+      "repro_steps": [
+        "Load test the application with concurrent worker threads exceeding the maximum pool size.",
+        "Monitor active database connections until the pool reaches capacity.",
+        "Observe connection timeout errors in the application logs."
+      ],
+      "affected_component": "database_pool",
+      "confidence": 0.95
+    },
+    "03-order-npe": {
+      "title": "Database Connection Pool Exhaustion",
+      "severity": "high",
+      "category": "availability",
+      "summary": "The application experienced a sudden spike in traffic leading to database connection pool exhaustion and subsequent request timeouts.",
+      "root_cause": "The maximum connection pool size was set too low to handle peak concurrent user requests, causing threads to block indefinitely.",
+      "primary_signature": "sig_a1b2c3d4e5f67890",
+      "evidence": [
+        {
+          "signature": "sig_0987654321fedcba",
+          "detail": "Connection pool reached maximum capacity of 100 connections during peak load."
+        }
+      ],
+      "repro_steps": [
+        "Simulate 500 concurrent users accessing the dashboard endpoint.",
+        "Monitor the database connection pool metrics until capacity reaches 100%.",
+        "Observe subsequent incoming requests timing out."
+      ],
+      "affected_component": "ConnectionPoolManager",
+      "confidence": 0.95
+    },
+    "04-order-npe-variant": {
+      "title": "Database Connection Timeout in Eval Environment",
+      "severity": "low",
+      "category": "availability",
+      "summary": "The application experienced intermittent database connection timeouts during peak load in the eval environment.",
+      "root_cause": "The connection pool size was set too low, causing threads to block indefinitely while waiting for an available database socket.",
+      "primary_signature": "sig_0123456789abcdef",
+      "evidence": [
+        {
+          "signature": "sig_fedcba9876543210",
+          "detail": "Connection timeout exception logged from database pool manager."
+        }
+      ],
+      "repro_steps": [
+        "Deploy the application to the eval environment.",
+        "Simulate concurrent user load exceeding 50 requests per second.",
+        "Observe database connection pool exhaustion and timeout exceptions in the logs."
+      ],
+      "affected_component": "database_pool_manager",
+      "confidence": 0.5
+    },
+    "05-cart-render-typeerror": {
+      "title": "Database Connection Timeout in Eval Environment",
+      "severity": "low",
+      "category": "availability",
+      "summary": "The application experienced a database connection timeout while processing requests in the eval environment.",
+      "root_cause": "Network latency spike between the application server and the database backend caused connection acquisition to exceed the configured threshold.",
+      "primary_signature": "sig_0123456789abcdef",
+      "evidence": [
+        {
+          "signature": "sig_fedcba9876543210",
+          "detail": "Timeout observed during connection pool acquisition."
+        }
+      ],
+      "repro_steps": [
+        "Deploy the service to the eval environment",
+        "Simulate high network latency on the database interface",
+        "Trigger an incoming transaction workload"
+      ]
+    },
+    "06-ledger-deadlock": {
+      "title": "Database Connection Pool Exhaustion",
+      "severity": "high",
+      "category": "availability",
+      "summary": "The application experienced widespread service degradation due to connection pool exhaustion against the primary database.",
+      "root_cause": "Unreleased database connections in the connection pool worker threads caused by unhandled timeout exceptions.",
+      "primary_signature": "sig_a1b2c3d4e5f67890",
+      "evidence": [
+        {
+          "signature": "sig_0987654321fedcba",
+          "detail": "Timeout occurred while attempting to acquire a connection from the pool."
+        }
+      ],
+      "repro_steps": [
+        "Simulate high concurrent load exceeding the max connection limit.",
+        "Introduce network latency between the application server and the database.",
+        "Observe connection pool starvation and subsequent HTTP 500 errors."
+      ],
+      "affected_component": "database-pool-manager",
+      "confidence": 0.95
+    },
+    "07-payment-go-panic": {
+      "title": "Database Connection Timeout in Evaluation Environment",
+      "severity": "low",
+      "category": "availability",
+      "summary": "The application experienced intermittent database connection timeouts while processing evaluation requests.",
+      "root_cause": "Network latency spikes between the application server and the database backend caused connection pool exhaustion.",
+      "primary_signature": "sig_a1b2c3d4e5f67890",
+      "evidence": [
+        {
+          "signature": "sig_0987654321fedcba",
+          "detail": "Connection timeout exception logged during high network latency."
+        }
+      ],
+      "repro_steps": [
+        "Deploy the application in the eval environment.",
+        "Simulate network latency using traffic shaping tools.",
+        "Observe database connection pool exhaustion and timeout errors."
+      ]
+    },
+    "08-api-gateway-502": {
+      "title": "Database Connection Timeout in Eval Environment",
+      "severity": "low",
+      "category": "availability",
+      "summary": "The application experienced a timeout while attempting to establish a connection to the primary database in the eval environment.",
+      "root_cause": "Network partition between the application service and the database instance caused connection requests to exceed the configured threshold.",
+      "primary_signature": "sig_c0ffee1234567890",
+      "evidence": [
+        {
+          "signature": "sig_deadbeef09876543",
+          "detail": "Timeout error log indicating failure to reach database host."
+        }
+      ],
+      "repro_steps": [
+        "Simulate network latency between application and database nodes",
+        "Trigger a high volume of concurrent database queries",
+        "Observe connection timeout errors in the application logs"
+      ]
+    },
+    "09-auth-expired-token-accepted": {
+      "title": "Database Connection Pool Exhaustion Under Load",
+      "severity": "high",
+      "category": "availability",
+      "summary": "The application experienced widespread request failures due to the database connection pool reaching its maximum capacity.",
+      "root_cause": "Long-running queries combined with an insufficient connection pool limit caused threads to block indefinitely until timeout.",
+      "primary_signature": "sig_a1b2c3d4e5f67890",
+      "evidence": [
+        {
+          "signature": "sig_0987654321fedcba",
+          "detail": "Connection timeout exception logged during peak traffic."
+        }
+      ],
+      "repro_steps": [
+        "Increase concurrent traffic to the eval environment beyond 500 requests per second.",
+        "Execute complex analytical queries simultaneously.",
+        "Observe connection timeout exceptions in the application logs."
+      ],
+      "affected_component": "Database Connection Pool",
+      "confidence": 0.95
+    },
+    "10-search-slow-queries": {
+      "title": "Database Connection Pool Exhaustion",
+      "severity": "high",
+      "category": "availability",
+      "summary": "The application experienced connection pool exhaustion leading to dropped incoming client requests in the eval environment.",
+      "root_cause": "Unreleased database connections in the connection pool due to an unhandled exception in the connection release lifecycle.",
+      "primary_signature": "sig_a1b2c3d4e5f67890",
+      "evidence": [
+        {
+          "signature": "sig_0987654321fedcba",
+          "detail": "Connection pool timeout occurred when attempting to acquire a connection."
+        }
+      ],
+      "repro_steps": [
+        "Send concurrent high-volume requests to the application endpoint",
+        "Monitor active database connections until pool limit is reached",
+        "Observe connection timeout and request failure"
+      ]
+    },
+    "11-deprecation-warnings": {
+      "title": "Database Connection Timeout in Eval Environment",
+      "severity": "low",
+      "category": "availability",
+      "summary": "The application experienced a transient database connection timeout while processing requests in the evaluation environment.",
+      "root_cause": "Network latency spike between the application server and the primary database cluster caused connection acquisition to exceed the configured threshold.",
+      "primary_signature": "sig_a1b2c3d4e5f67890",
+      "evidence": [
+        {
+          "signature": "sig_0987654321fedcba",
+          "detail": "Connection timeout exception logged during peak traffic simulation."
+        }
+      ],
+      "repro_steps": [
+        "Deploy application to the eval environment.",
+        "Simulate network latency on the database port.",
+        "Observe connection timeout exceptions in the logs."
+      ],
+      "affected_component": "database_pool",
+      "confidence": 0.85
+    },
+    "12-mailer-missing-config": null,
+    "13-empty": {
+      "title": "Database Connection Timeout in Eval Environment",
+      "severity": "low",
+      "category": "availability",
+      "summary": "The application experienced a database connection timeout while attempting to initialize the session pool.",
+      "root_cause": "Misconfigured connection pool timeout threshold combined with transient network latency in the evaluation environment.",
+      "primary_signature": "sig_a1b2c3d4e5f67890",
+      "evidence": [
+        {
+          "signature": "sig_0987654321fedcba",
+          "detail": "Connection pool timeout error observed during initialization."
+        }
+      ],
+      "repro_steps": [
+        "Start the application service in the eval environment.",
+        "Trigger a high volume of concurrent database requests.",
+        "Observe the connection pool exhaustion and subsequent timeout errors in the logs."
+      ],
+      "affected_component": "DatabaseSessionPool",
+      "confidence": 0.5
+    },
+    "14-pricing-typeerror-jsonl": {
+      "title": "Database Connection Timeout in Evaluation Environment",
+      "severity": "low",
+      "category": "availability",
+      "summary": "The application experienced a database connection timeout while processing evaluation requests.",
+      "root_cause": "Transient network partition between the application service and the primary database cluster.",
+      "primary_signature": "sig_a1b2c3d4e5f67890",
+      "evidence": [
+        {
+          "signature": "sig_0987654321fedcba",
+          "detail": "Connection reset by peer during database handshake."
+        }
+      ],
+      "repro_steps": [
+        "Deploy application in the eval environment",
+        "Simulate network latency on port 5432",
+        "Observe connection timeout exceptions in the logs"
+      ],
+      "affected_component": "database-connector",
+      "confidence": 0.5
+    }
+  }
+}

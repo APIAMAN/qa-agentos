@@ -200,11 +200,11 @@ evidence** (`ac1.verdict` NOT VERIFIED).
 
 ## 8. Open decisions
 
-- **Agent model**: `gemini-2.5-flash` is unavailable to this account; choose a replacement (e.g.
-  `gemini-3.8-flash`) and update `models.yaml` + the `classifier` alias with verified prices.
+- ~~Agent model~~: `classifier` = `gemini-3.5-flash-lite` (approved and configured 2026-12-02).
 - **D2 judge**: `gemini-3.5-flash-lite` configured on the `judge` alias and verified reachable; price verified.
-- Free-tier/billing status of the key's project (AI Studio).
+- ~~Free-tier/billing status~~: Free Tier confirmed by the project owner.
 - ~~Gemini-compatible nullable fields~~: fixed in `runtime/gateway/client.py` (2026-11-25).
 - ~~Strict output schema on tool-request turns~~: fixed in `runtime/graph/nodes.py` (Option 1, 2026-11-25).
-- Agent model: `classifier` alias / `models.yaml` still name the unavailable `gemini-2.5-flash`; replacing it with `gemini-3.5-flash-lite` (price $0.30 / $2.50) needs approval.
+- ~~Repair turns in JSON object mode~~: fixed in `runtime/graph/nodes.py` (2026-12-02).
+- **Baseline severity accuracy** (AC1/AC4 blocker): 11-12/14 on `gemini-3.5-flash-lite`; see `docs/m3/evidence/2026-12-02/`.
 - The 0.70 faithfulness minimum is a starting point; set it from the first real runs.

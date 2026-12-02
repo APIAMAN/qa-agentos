@@ -1,0 +1,24 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+FAILED   severity_accuracy       0.857 (min 0.9)
+PASSED   category_accuracy       0.786 (min 0.7)
+PASSED   signature_accuracy      1.000 (min 0.9)
+PASSED   grounding_rate          1.000 (min 1.0)
+PASSED   duplicate_recall        1.000 (min 1.0)
+PASSED   duplicate_precision     1.000 (min 1.0)
+PASSED   geval_faithfulness      1.000 (min 0.7)
+ac1: {"cases_evaluated": 14, "correct": 12, "accuracy": 0.8571, "model_generated": true, "verdict": "FAIL"}
+budget: calls={'agent': 28, 'judge': 14, 'embedding': 0} estimated_usd={'agent': 0.022931, 'judge': 0.007889, 'embedding': 0.0} total=0.030819 stop=None
+exit 1 -> evals\results\acceptance-2026-12-02\ac1-live.json

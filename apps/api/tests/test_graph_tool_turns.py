@@ -165,3 +165,12 @@ def test_tool_request_turn_rules() -> None:
     assert not _tool_request_turn({"allowed_tools": ["t@1"], "tool_results_count": 2})
     assert _tool_request_turn({"allowed_tools": ["t@1"], "step_count": 8, "max_steps": 10})
     assert not _tool_request_turn({"allowed_tools": ["t@1"], "step_count": 9, "max_steps": 10})
+
+
+@pytest.mark.asyncio
+async def test_repair_after_direct_answer_uses_strict_schema() -> None:
+    """Regression: a model that answered without calling the tool got its repairs in JSON object
+    mode, never saw the schema and failed OUTPUT_SCHEMA_INVALID every time (live AC4 run, 2026-12-02)."""
+    assert not _tool_request_turn({"allowed_tools": ["t@1"], "repair_count": 1})
+    fmt, _ = await _first_format({"allowed_tools": ["log.parse@1.0.0"], "repair_count": 1})
+    assert fmt["type"] == "json_schema" and fmt["json_schema"]["strict"] is True

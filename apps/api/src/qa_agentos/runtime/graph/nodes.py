@@ -127,10 +127,13 @@ def _tool_request_turn(state: AgentState) -> bool:
 
     On such a turn the strict final-output schema must not be sent: providers that enforce it
     (e.g. Gemini) make the ``{"tool_calls": [...]}`` request impossible to express.
+    A repair turn is never a tool-request turn: the model already answered with a report, and the
+    repair must be held to the strict schema or a model that skipped the tool can never fix it.
     """
     return (
         bool(state.get("allowed_tools"))
         and not state.get("tool_results_count")
+        and not state.get("repair_count")
         and state.get("step_count", 0) + 2 <= state.get("max_steps", 10)
     )
 

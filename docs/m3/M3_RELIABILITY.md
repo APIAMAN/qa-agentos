@@ -1,13 +1,14 @@
 # M3 — Run Reliability, Recovery & Hardening
 
-Status: **implemented on `feat/m3-reliability` and verified** by the PostgreSQL integration suite
+Status: **implemented and verified** by the PostgreSQL integration suite
 and by live runs through a real Hatchet engine (normal run, worker killed mid-run, approval resume,
 task timeout with and without retries left, retry exhaustion, stale-run reaper, full
-`live_integration_suite.py`). Uncommitted, pending review; see [Known limitations](#known-limitations).
+`live_integration_suite.py`). Committed on `feat/m3r-reliability` and submitted to `main` as PR-1;
+see [Known limitations](#known-limitations).
 
-> Naming note: `docs/research/QA_AGENTOS_ARCHITECTURE.md` plans M3 as *Bug Analyzer + reports +
-> evals*. This milestone was re-scoped to reliability hardening; the Bug Analyzer scope moves to
-> the next milestone. Update the roadmap table when the plan is re-baselined.
+> Naming note: this is **M3-R** (reliability hardening), a prerequisite inserted before M3.
+> `docs/research/QA_AGENTOS_ARCHITECTURE.md` keeps M3 as *Bug Analyzer + reports + evals*; that
+> scope is delivered separately on top of M3-R.
 
 ## 1. Guarantees
 

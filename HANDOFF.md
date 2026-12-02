@@ -1,7 +1,8 @@
 # HANDOFF — M3 Reliability (for Antigravity)
 
-Branch: `feat/m3-reliability` (from `chore/m1-integration-infra` @ `a215c26`). **Uncommitted** —
-nothing has been committed or pushed; review the diff, then commit.
+Branch: `feat/m3r-reliability` (M3-R work `a215c26`..`e3999ca`, with `main` @ `8aff18d` merged in).
+Committed and submitted to `main` as PR-1. The M3 Bug Analyzer / reports / evals scope builds on
+this branch and is reviewed separately.
 
 Design and semantics: [docs/m3/M3_RELIABILITY.md](docs/m3/M3_RELIABILITY.md). Read it before
 changing the worker, executor, events or approvals.
@@ -13,7 +14,7 @@ changing the worker, executor, events or approvals.
 | Schema | `alembic/versions/0003_m3_run_reliability.py`, `models/domain.py` | `runs.resume_requested_at`, `runs.hatchet_attempt`, `runs.heartbeat_at`, index `ix_runs_status_heartbeat_at`; `run_steps` unique → `(run_id, step_number, attempt)` |
 | Worker | `workers/main.py` | Row-locked claim protocol with DB fencing token; PostgreSQL checkpointer; permanent vs retryable classification; terminal `failed` on permanent error / last retry; reaper wired into the sweeper cron; log context (`run_id`, `attempt`, `hatchet_*`) |
 | Recovery | `modules/runs/recovery.py` (new) | `fail_run_if_owned`, `reap_stale_runs` (stale → `EXECUTION_STALE`, lost resume → re-dispatch, unclaimed queued → release) |
-| Executor | `runtime/executor.py` | Attempt-scoped step rows, commit before checkpoint, heartbeat, resume-at-END, recursion limit, fenced terminal transitions, injected `OutputSink`, publish-after-commit; fixes uncommitted `INPUT_SCHEMA_INVALID` / `MODEL_RESOLUTION_UNAVAILABLE` failures |
+| Executor | `runtime/executor.py` | Attempt-scoped step rows, commit before checkpoint, heartbeat, resume-at-END, recursion limit, fenced terminal transitions, injected `OutputSink`, publish-after-commit; fixes `INPUT_SCHEMA_INVALID` / `MODEL_RESOLUTION_UNAVAILABLE` failures that were never persisted |
 | Events | `runtime/events.py` | Event outbox on the session (published after commit, discarded on rollback); `expected_attempt` fence; `record_attempt` |
 | Graph | `runtime/graph/{nodes,builder,checkpointer}.py` | `max_steps` enforced (`MAX_STEPS_EXCEEDED`); `ResolvedModel.from_snapshot`; advisory-locked one-time checkpoint setup |
 | Gateway | `runtime/gateway/{errors,resolution}.py` | `retryable` flag; deterministic snapshot loader (no invented `model_id`) |
@@ -24,7 +25,7 @@ changing the worker, executor, events or approvals.
 | SSE | `modules/runs/router.py`, `runtime/pubsub.py` | Subscribe-before-snapshot; DB connection released while streaming; `GETDEL` tickets; dev-only Redis 6381 probe gated off in production |
 | Web | `apps/web/app/runs/[id]/page.tsx` | Stream no longer reconnects on every status change |
 | Config | `core/config.py` | `RUN_STALE_AFTER_SECONDS`, `WORKER_CHECKPOINTER_ENABLED`, `hatchet_max_attempts` |
-| Tests | `tests/test_m3_reliability.py` (new, 27), `conftest.py`, `test_hatchet_durable.py`, `test_run_events_sse.py` | See below |
+| Tests | `tests/test_m3_reliability.py` (new, 29), `conftest.py`, `test_hatchet_durable.py`, `test_run_events_sse.py` | See below |
 | Docs | `docs/m3/M3_RELIABILITY.md` (new), `docs/adr/ADR-002-langgraph-runtime.md` | Reliability semantics; ADR implementation note |
 
 Contract changes (intentional): a retried attempt writes its **own** `run_steps` rows instead of
@@ -33,8 +34,8 @@ tool `RunStep.attempt` now means run attempt (internal tool retries stay in
 `ToolExecutionResult.attempt_count` / `error.tool_attempts`).
 
 Sign-off additions: checkpoint fence (`runtime/graph/checkpointer.py::fenced_checkpointer`, wired in
-`runtime/executor.py`), `ToolExecutionContext.idempotency_key`, `uv.lock` metadata fix (one line:
-`hatchet-sdk` specifier `>=0.30.0` -> `==1.42.1`, no package changes), live suite Test 3 rewritten.
+`runtime/executor.py`), `ToolExecutionContext.idempotency_key`, live suite Test 3 rewritten. (The `uv.lock` `hatchet-sdk`
+specifier fix originally made here landed on `main` with the CI stabilization PR.)
 
 ## How to verify
 
@@ -68,12 +69,11 @@ Frontend (no local Node; CI uses Node 20 + pnpm 9):
 
 ## Still to do
 
-1. Review and commit (nothing is committed). Suggested split: (a) `uv.lock` metadata fix,
-   (b) M3 implementation + migration + tests, (c) docs.
+1. Review and merge PR-1 (this branch).
 2. Optional hardening: transactional checkpoint fence (custom saver) to close the millisecond
    check-then-write gap; a dedicated timeout error code for last-attempt timeouts.
 3. Business decision: LiteLLM provider fallback (see M3 doc, Known limitations).
 4. Metrics once a backend is chosen; consider automating the live scenarios in a CI job with the
    Hatchet stack.
-5. Re-baseline the roadmap: the research doc still lists M3 as Bug Analyzer.
+5. Re-baseline the roadmap table to show M3-R before M3 (Bug Analyzer).
 6. `next lint` is deprecated (Next 16); migrate to the ESLint CLI separately.

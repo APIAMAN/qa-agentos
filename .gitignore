@@ -57,3 +57,6 @@ Thumbs.db
 data/
 minio_data/
 postgres_data/
+
+# Graphify generated output (local knowledge graph; never commit)
+graphify-out/

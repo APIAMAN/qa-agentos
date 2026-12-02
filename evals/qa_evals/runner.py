@@ -205,7 +205,7 @@ def live_problems(env: Mapping[str, str], mode: str) -> List[str]:
     if not env.get("LITELLM_MASTER_KEY"):
         problems.append("LITELLM_MASTER_KEY is not set (local LiteLLM gateway with GEMINI_API_KEY)")
     if mode != "preflight" and not env.get("EVAL_JUDGE_MODEL_KEY"):
-        problems.append("EVAL_JUDGE_MODEL_KEY is not set (e.g. judge -> gemini/gemini-2.5-flash-lite)")
+        problems.append("EVAL_JUDGE_MODEL_KEY is not set (e.g. judge -> gemini/gemini-3.5-flash-lite)")
     try:
         prices_from_env(env)
     except ValueError as exc:

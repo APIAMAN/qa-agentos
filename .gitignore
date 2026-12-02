@@ -60,3 +60,6 @@ postgres_data/
 
 # Graphify generated output (local knowledge graph; never commit)
 graphify-out/
+
+# Evaluation run outputs (CI uploads them as workflow artifacts)
+evals/results/

@@ -1,0 +1,70 @@
+{
+  "preflight": {
+    "classifier": {
+      "status": 200,
+      "model": "gemini-3.5-flash-lite",
+      "usage": {
+        "completion_tokens": 1,
+        "prompt_tokens": 8,
+        "total_tokens": 9,
+        "completion_tokens_details": null,
+        "prompt_tokens_details": null
+      },
+      "error": null
+    },
+    "judge": {
+      "status": 200,
+      "model": "gemini-3.5-flash-lite",
+      "usage": {
+        "completion_tokens": 1,
+        "prompt_tokens": 8,
+        "total_tokens": 9,
+        "completion_tokens_details": null,
+        "prompt_tokens_details": null
+      },
+      "error": null
+    }
+  },
+  "budget": {
+    "max_calls": 60,
+    "max_cost_usd": 0.5,
+    "min_interval_s": 6.5,
+    "calls": {
+      "agent": 1,
+      "judge": 1,
+      "embedding": 0
+    },
+    "tokens": {
+      "agent": {
+        "input": 8,
+        "output": 1
+      },
+      "judge": {
+        "input": 8,
+        "output": 1
+      },
+      "embedding": {
+        "input": 0,
+        "output": 0
+      }
+    },
+    "estimated_cost_usd": {
+      "agent": 5e-06,
+      "judge": 5e-06,
+      "embedding": 0.0
+    },
+    "estimated_total_usd": 1e-05,
+    "prices_per_1m": {
+      "agent": {
+        "input": 0.3,
+        "output": 2.5
+      },
+      "judge": {
+        "input": 0.3,
+        "output": 2.5
+      }
+    },
+    "stop_reason": null,
+    "note": "Estimated at configured paid prices; free-tier calls are not billed unless the project has billing enabled."
+  }
+}

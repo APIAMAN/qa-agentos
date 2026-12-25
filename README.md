@@ -4,7 +4,16 @@
 
 ## Status
 
-- **M0 Foundation Completed** (Monorepo, Database Schemas, AuthN/AuthZ, Projects API, Docker Stack, Next.js Console Shell).
+| Milestone | Status |
+|---|---|
+| M0 Foundation (monorepo, schemas, AuthN/AuthZ, projects API, Docker stack, console shell) | Complete, on `main` |
+| M1 Run Engine (LangGraph runtime, LiteLLM gateway, Hatchet worker, runs API) | Complete, on `main` |
+| M2 Agent Console and Approvals | Complete, on `main` |
+| M3-R Run reliability and recovery ([docs/m3/M3_RELIABILITY.md](docs/m3/M3_RELIABILITY.md)) | Complete, on `main` |
+| M3 Bug Analyzer, reports, agent evals ([docs/m3/PLAN.md](docs/m3/PLAN.md)) | Implemented, CI green; in review (PR #15). AC2/AC3 verified; AC1 and AC4 fail on real-model severity accuracy (11-12/14 vs ≥ 0.90) |
+| M4 | Next milestone; not started |
+
+Not production-ready: see the known limitations in the M3 documents.
 - For complete architecture details, read [`docs/research/QA_AGENTOS_ARCHITECTURE.md`](docs/research/QA_AGENTOS_ARCHITECTURE.md).
 
 ## Quickstart (Local Development)

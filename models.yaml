@@ -15,7 +15,7 @@ models:
     cost_output_per_1m: 0.90
     status: available
 
-  - name: gemini-2.5-flash
+  - name: gemini-3.5-flash-lite
     provider: gemini
     gateway_model_key: classifier
     capabilities:
@@ -26,8 +26,9 @@ models:
     structured_output: true
     context_window: 1048576
     max_output_tokens: 8192
-    cost_input_per_1m: 0.075
-    cost_output_per_1m: 0.30
+    # Standard paid-tier price (aistudio.google.com/docs/pricing, read 2026-12-02); Free Tier is free of charge.
+    cost_input_per_1m: 0.30
+    cost_output_per_1m: 2.50
     status: available
 
   - name: mock-json

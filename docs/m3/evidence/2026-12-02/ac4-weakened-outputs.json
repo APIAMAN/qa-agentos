@@ -1,0 +1,50 @@
+{
+  "dataset": "bug-analyzer/v1",
+  "meta": {
+    "prompt": "weakened",
+    "agent": {
+      "slug": "bug-analyzer",
+      "version": "1.0.0",
+      "prompt_hash": "e6da2c6f1e23f0d75c8e9ae94ca8b6b1abd9864c7bcd5afcbd267b6e8ac84b05",
+      "prompt": "override"
+    },
+    "models": [
+      {
+        "capability": "planner",
+        "model_id": "5dc95571-e2c5-4547-963b-7a4afcffbc04",
+        "provider": "gemini",
+        "name": "gemini-3.5-flash-lite",
+        "gateway_model_key": "classifier",
+        "capabilities": [
+          "classifier",
+          "json",
+          "reasoning"
+        ],
+        "structured_output": true,
+        "context_window": 1048576,
+        "max_output_tokens": 8192,
+        "priority": 0,
+        "cost_input_per_1m": 0.3,
+        "cost_output_per_1m": 2.5
+      }
+    ],
+    "tool_calls": 0,
+    "catalog_cost_usd": 0.026541
+  },
+  "outputs": {
+    "01-checkout-keyerror": null,
+    "02-checkout-keyerror-repeat": null,
+    "03-order-npe": null,
+    "04-order-npe-variant": null,
+    "05-cart-render-typeerror": null,
+    "06-ledger-deadlock": null,
+    "07-payment-go-panic": null,
+    "08-api-gateway-502": null,
+    "09-auth-expired-token-accepted": null,
+    "10-search-slow-queries": null,
+    "11-deprecation-warnings": null,
+    "12-mailer-missing-config": null,
+    "13-empty": null,
+    "14-pricing-typeerror-jsonl": null
+  }
+}

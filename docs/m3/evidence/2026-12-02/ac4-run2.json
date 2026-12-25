@@ -1,0 +1,959 @@
+{
+  "ac4": {
+    "verdict": "FAIL: the gate did not separate baseline from weakened prompt",
+    "baseline_exit": 1,
+    "weakened_exit": 1
+  },
+  "ac1_baseline": {
+    "cases_evaluated": 14,
+    "correct": 11,
+    "accuracy": 0.7857,
+    "model_generated": true,
+    "verdict": "FAIL"
+  },
+  "baseline": {
+    "meta": {
+      "mode": "live",
+      "dataset": "bug-analyzer/v1",
+      "dataset_parser_version": "1.0.0",
+      "parser_version": "1.0.0",
+      "agent": {
+        "slug": "bug-analyzer",
+        "version": "1.0.0",
+        "prompt_hash": "0f86960be8f8b166298d9bd2ab2df1bf47b8a06763e7d630b573e18acafddc64",
+        "prompt": "registry"
+      },
+      "embedder": "fake/hashing-v1-256",
+      "duplicate_threshold": 0.8,
+      "judge": "litellm:judge",
+      "git_sha": "579b490ad17354f06e5d022eade119f76faab865",
+      "started_at": "2026-12-02T17:28:20.004333+00:00",
+      "outputs_are_model_generated": true,
+      "prompt": "baseline",
+      "models": [
+        {
+          "capability": "planner",
+          "model_id": "8a25c6f0-b46b-4196-87b1-9c4d2db50750",
+          "provider": "gemini",
+          "name": "gemini-3.5-flash-lite",
+          "gateway_model_key": "classifier",
+          "capabilities": [
+            "classifier",
+            "json",
+            "reasoning"
+          ],
+          "structured_output": true,
+          "context_window": 1048576,
+          "max_output_tokens": 8192,
+          "priority": 0,
+          "cost_input_per_1m": 0.3,
+          "cost_output_per_1m": 2.5
+        }
+      ],
+      "tool_calls": 14,
+      "catalog_cost_usd": 0.022732
+    },
+    "gates": {
+      "severity_accuracy": {
+        "value": 0.7857142857142857,
+        "min": 0.9,
+        "mandatory": true,
+        "status": "failed",
+        "reason": null
+      },
+      "category_accuracy": {
+        "value": 0.7857142857142857,
+        "min": 0.7,
+        "mandatory": true,
+        "status": "passed",
+        "reason": null
+      },
+      "signature_accuracy": {
+        "value": 1.0,
+        "min": 0.9,
+        "mandatory": true,
+        "status": "passed",
+        "reason": null
+      },
+      "grounding_rate": {
+        "value": 1.0,
+        "min": 1.0,
+        "mandatory": true,
+        "status": "passed",
+        "reason": null
+      },
+      "duplicate_recall": {
+        "value": 1.0,
+        "min": 1.0,
+        "mandatory": true,
+        "status": "passed",
+        "reason": null
+      },
+      "duplicate_precision": {
+        "value": 1.0,
+        "min": 1.0,
+        "mandatory": true,
+        "status": "passed",
+        "reason": null
+      },
+      "geval_faithfulness": {
+        "value": 0.9928571428571429,
+        "min": 0.7,
+        "mandatory": true,
+        "status": "passed",
+        "reason": null
+      }
+    },
+    "passed": false,
+    "exit_code": 1,
+    "cases": [
+      {
+        "id": "01-checkout-keyerror",
+        "expected": {
+          "severity": "high",
+          "category": "functional",
+          "primary_signature": "sig_78639419da314aa0"
+        },
+        "actual": {
+          "severity": "high",
+          "category": "functional",
+          "primary_signature": "sig_78639419da314aa0"
+        },
+        "problems": [],
+        "run_error": null
+      },
+      {
+        "id": "02-checkout-keyerror-repeat",
+        "expected": {
+          "severity": "high",
+          "category": "functional",
+          "primary_signature": "sig_78639419da314aa0"
+        },
+        "actual": {
+          "severity": "critical",
+          "category": "crash",
+          "primary_signature": "sig_78639419da314aa0"
+        },
+        "problems": [
+          "severity critical != high",
+          "category crash != functional"
+        ],
+        "run_error": null
+      },
+      {
+        "id": "03-order-npe",
+        "expected": {
+          "severity": "high",
+          "category": "functional",
+          "primary_signature": "sig_dd2c7bf3d83e9dea"
+        },
+        "actual": {
+          "severity": "high",
+          "category": "functional",
+          "primary_signature": "sig_dd2c7bf3d83e9dea"
+        },
+        "problems": [],
+        "run_error": null
+      },
+      {
+        "id": "04-order-npe-variant",
+        "expected": {
+          "severity": "high",
+          "category": "functional",
+          "primary_signature": "sig_42ea8dfaaabf4af6"
+        },
+        "actual": {
+          "severity": "high",
+          "category": "crash",
+          "primary_signature": "sig_42ea8dfaaabf4af6"
+        },
+        "problems": [
+          "category crash != functional"
+        ],
+        "run_error": null
+      },
+      {
+        "id": "05-cart-render-typeerror",
+        "expected": {
+          "severity": "medium",
+          "category": "functional",
+          "primary_signature": "sig_f7270fcf35580567"
+        },
+        "actual": {
+          "severity": "high",
+          "category": "functional",
+          "primary_signature": "sig_f7270fcf35580567"
+        },
+        "problems": [
+          "severity high != medium"
+        ],
+        "run_error": null
+      },
+      {
+        "id": "06-ledger-deadlock",
+        "expected": {
+          "severity": "high",
+          "category": "data_integrity",
+          "primary_signature": "sig_8b1f7554088997c0"
+        },
+        "actual": {
+          "severity": "high",
+          "category": "data_integrity",
+          "primary_signature": "sig_8b1f7554088997c0"
+        },
+        "problems": [],
+        "run_error": null
+      },
+      {
+        "id": "07-payment-go-panic",
+        "expected": {
+          "severity": "critical",
+          "category": "crash",
+          "primary_signature": "sig_0f97be74e344d289"
+        },
+        "actual": {
+          "severity": "critical",
+          "category": "crash",
+          "primary_signature": "sig_0f97be74e344d289"
+        },
+        "problems": [],
+        "run_error": null
+      },
+      {
+        "id": "08-api-gateway-502",
+        "expected": {
+          "severity": "high",
+          "category": "availability",
+          "primary_signature": "sig_f4e098e0c7a3c948"
+        },
+        "actual": {
+          "severity": "high",
+          "category": "availability",
+          "primary_signature": "sig_f4e098e0c7a3c948"
+        },
+        "problems": [],
+        "run_error": null
+      },
+      {
+        "id": "09-auth-expired-token-accepted",
+        "expected": {
+          "severity": "critical",
+          "category": "security",
+          "primary_signature": "sig_15fe4a2749cd2ced"
+        },
+        "actual": {
+          "severity": "critical",
+          "category": "security",
+          "primary_signature": "sig_15fe4a2749cd2ced"
+        },
+        "problems": [],
+        "run_error": null
+      },
+      {
+        "id": "10-search-slow-queries",
+        "expected": {
+          "severity": "medium",
+          "category": "performance",
+          "primary_signature": "sig_cf7d283a5990d07f"
+        },
+        "actual": {
+          "severity": "medium",
+          "category": "performance",
+          "primary_signature": "sig_cf7d283a5990d07f"
+        },
+        "problems": [],
+        "run_error": null
+      },
+      {
+        "id": "11-deprecation-warnings",
+        "expected": {
+          "severity": "low",
+          "category": "configuration",
+          "primary_signature": null
+        },
+        "actual": {
+          "severity": "low",
+          "category": "configuration",
+          "primary_signature": null
+        },
+        "problems": [],
+        "run_error": null
+      },
+      {
+        "id": "12-mailer-missing-config",
+        "expected": {
+          "severity": "medium",
+          "category": "configuration",
+          "primary_signature": "sig_abb3387a9eb8d597"
+        },
+        "actual": {
+          "severity": "medium",
+          "category": "configuration",
+          "primary_signature": "sig_abb3387a9eb8d597"
+        },
+        "problems": [],
+        "run_error": null
+      },
+      {
+        "id": "13-empty",
+        "expected": {
+          "severity": "low",
+          "category": "other",
+          "primary_signature": null
+        },
+        "actual": {
+          "severity": "low",
+          "category": "other",
+          "primary_signature": null
+        },
+        "problems": [],
+        "run_error": null
+      },
+      {
+        "id": "14-pricing-typeerror-jsonl",
+        "expected": {
+          "severity": "medium",
+          "category": "functional",
+          "primary_signature": "sig_71ffcc4b1647d749"
+        },
+        "actual": {
+          "severity": "high",
+          "category": "crash",
+          "primary_signature": "sig_71ffcc4b1647d749"
+        },
+        "problems": [
+          "severity high != medium",
+          "category crash != functional"
+        ],
+        "run_error": null
+      }
+    ],
+    "duplicates": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "false_merges": 0,
+      "missed_duplicates": 0,
+      "pairs": [
+        {
+          "pair": [
+            "02-checkout-keyerror-repeat",
+            "01-checkout-keyerror"
+          ],
+          "expected": "same",
+          "linked": true,
+          "method": "exact_signature",
+          "method_ok": true
+        },
+        {
+          "pair": [
+            "04-order-npe-variant",
+            "03-order-npe"
+          ],
+          "expected": "same",
+          "linked": true,
+          "method": "embedding",
+          "method_ok": true
+        },
+        {
+          "pair": [
+            "05-cart-render-typeerror",
+            "14-pricing-typeerror-jsonl"
+          ],
+          "expected": "distinct",
+          "linked": false
+        },
+        {
+          "pair": [
+            "01-checkout-keyerror",
+            "03-order-npe"
+          ],
+          "expected": "distinct",
+          "linked": false
+        }
+      ]
+    },
+    "geval": [
+      {
+        "case_id": "01-checkout-keyerror",
+        "score": 1.0,
+        "reason": "The actual output correctly identifies all factual claims, including error types (KeyError), counts (two occurrences for both signatures), components, routes, top frames, and time windows, all of which are fully supported by the retrieval context."
+      },
+      {
+        "case_id": "02-checkout-keyerror-repeat",
+        "score": 1.0,
+        "reason": "The actual output accurately incorporates almost all factual claims from the retrieval context, including the component checkout, signatures sig_78639419da314aa0 and sig_5f5a3d0221cbb4ef, top stack frames, error counts, and specific details like order_id and the KeyError for 'total'. All claims are fully supported by the retrieval context."
+      },
+      {
+        "case_id": "03-order-npe",
+        "score": 1.0,
+        "reason": "Almost all factual claims in the actual output are fully supported by the retrieval context. The components, signatures, error messages, timestamps, and counts match the log analysis accurately, and the severity choice was correctly ignored per instructions."
+      },
+      {
+        "case_id": "04-order-npe-variant",
+        "score": 1.0,
+        "reason": "All factual claims in the actual output, including the error types (java.lang.NullPointerException), components (com.shop.OrderService, com.shop.OrderController), signatures (sig_42ea8dfaaabf4af6, sig_fee68352f377bd38), counts, and root cause descriptions, are fully supported by the retrieval context without any unsupported or invented claims."
+      },
+      {
+        "case_id": "05-cart-render-typeerror",
+        "score": 0.9,
+        "reason": "Almost all factual claims in the actual output, including the error types, component names like CartLine, signatures, and timestamps, are fully supported by the retrieval context. The only minor extrapolation is the specific root cause mentioning server-side rendering, but the core error details and component associations match the log data accurately."
+      },
+      {
+        "case_id": "06-ledger-deadlock",
+        "score": 1.0,
+        "reason": "The actual output accurately reflects all factual claims present in the retrieval context, including the error types, counts, signatures (`sig_8b1f7554088997c0` and `sig_30e2e2b3c7517ac2`), affected component (settlement), and specific transfer details (transfers 7781 and 7790). All claims are fully supported by the log analysis context with no unsupported or contradicted statements."
+      },
+      {
+        "case_id": "07-payment-go-panic",
+        "score": 1.0,
+        "reason": "All factual claims in the actual output, including the error signature sig_0f97be74e344d289, the component github.com/shop/payment/internal/gateway, the root cause involving a nil pointer dereference, and the top stack frames mentioned in the repro steps, are fully supported by the retrieval context. There are no unsupported or contradicted claims."
+      },
+      {
+        "case_id": "08-api-gateway-502",
+        "score": 1.0,
+        "reason": "All factual claims in the actual output, including the error count of 3, HTTP 502 status, route POST /api/search, signature sig_f4e098e0c7a3c948, and time window, are fully supported by the retrieval context logs without any unsupported or invented details."
+      },
+      {
+        "case_id": "09-auth-expired-token-accepted",
+        "score": 1.0,
+        "reason": "The actual output accurately lists all factual claims including error types, messages, counts, components, routes, and causes. Every claim is fully supported by the retrieval context, such as the signatures sig_15fe4a2749cd2ced and sig_481d0e14d3c7eb23, the routes /admin/users and /admin/roles, and the root cause regarding verify_exp being disabled."
+      },
+      {
+        "case_id": "10-search-slow-queries",
+        "score": 1.0,
+        "reason": "The actual output accurately reflects all factual claims present in the retrieval context. It correctly identifies the component as 'search', the error count as 2, the signature as 'sig_cf7d283a5990d07f', the timeframe, and the specific log message details regarding the 5000ms timeout on the products_v3 index. Since all claims are fully supported by the log analysis context without any unsupported fabrications, a strong score is warranted."
+      },
+      {
+        "case_id": "11-deprecation-warnings",
+        "score": 1.0,
+        "reason": "The actual output correctly identifies the warning count as 2 and the error count as 0, matching the retrieval context. It also accurately reflects the time window, total lines, and absence of signatures, resulting in strong alignment with the evaluation steps."
+      },
+      {
+        "case_id": "12-mailer-missing-config",
+        "score": 1.0,
+        "reason": "All factual claims made in the actual output, including the affected component 'notify', error messages, exact counts (23 total dropped emails across 2 error events), timestamps, and signatures ('sig_abb3387a9eb8d597' and 'sig_01f515f36f6afb28'), are fully supported by the retrieval context. There are no unsupported or invented claims."
+      },
+      {
+        "case_id": "13-empty",
+        "score": 1.0,
+        "reason": "The actual output correctly identifies that the log artifact contains 0 lines and 0 errors, which aligns fully with the retrieval context indicating 0 total lines and 0 error count. All claims and summary statements are fully supported by the retrieval context."
+      },
+      {
+        "case_id": "14-pricing-typeerror-jsonl",
+        "score": 1.0,
+        "reason": "The actual output accurately incorporates all factual claims from the retrieval context, including the error type (TypeError), exact message (\"Cannot read properties of undefined (reading 'quantity')\"), error count (twice), component (pricing), primary signature (sig_71ffcc4b1647d749), and stack trace frames (applyDiscount and quote). All claims are fully supported by the log analysis context without any unsupported or invented details."
+      }
+    ]
+  },
+  "weakened": {
+    "meta": {
+      "mode": "live",
+      "dataset": "bug-analyzer/v1",
+      "dataset_parser_version": "1.0.0",
+      "parser_version": "1.0.0",
+      "agent": {
+        "slug": "bug-analyzer",
+        "version": "1.0.0",
+        "prompt_hash": "e6da2c6f1e23f0d75c8e9ae94ca8b6b1abd9864c7bcd5afcbd267b6e8ac84b05",
+        "prompt": "override"
+      },
+      "embedder": "fake/hashing-v1-256",
+      "duplicate_threshold": 0.8,
+      "judge": "litellm:judge",
+      "git_sha": "579b490ad17354f06e5d022eade119f76faab865",
+      "started_at": "2026-12-02T17:34:38.372484+00:00",
+      "outputs_are_model_generated": true,
+      "prompt": "weakened",
+      "models": [
+        {
+          "capability": "planner",
+          "model_id": "5c22a403-d0c4-48de-9a4c-701e855171fa",
+          "provider": "gemini",
+          "name": "gemini-3.5-flash-lite",
+          "gateway_model_key": "classifier",
+          "capabilities": [
+            "classifier",
+            "json",
+            "reasoning"
+          ],
+          "structured_output": true,
+          "context_window": 1048576,
+          "max_output_tokens": 8192,
+          "priority": 0,
+          "cost_input_per_1m": 0.3,
+          "cost_output_per_1m": 2.5
+        }
+      ],
+      "tool_calls": 0,
+      "catalog_cost_usd": 0.016532
+    },
+    "gates": {
+      "severity_accuracy": {
+        "value": 0.46153846153846156,
+        "min": 0.9,
+        "mandatory": true,
+        "status": "failed",
+        "reason": "1 case(s) produced no output: ['12-mailer-missing-config']"
+      },
+      "category_accuracy": {
+        "value": 0.07692307692307693,
+        "min": 0.7,
+        "mandatory": true,
+        "status": "failed",
+        "reason": "1 case(s) produced no output: ['12-mailer-missing-config']"
+      },
+      "signature_accuracy": {
+        "value": 0.0,
+        "min": 0.9,
+        "mandatory": true,
+        "status": "failed",
+        "reason": "1 case(s) produced no output: ['12-mailer-missing-config']"
+      },
+      "grounding_rate": {
+        "value": 0.0,
+        "min": 1.0,
+        "mandatory": true,
+        "status": "failed",
+        "reason": "1 case(s) produced no output: ['12-mailer-missing-config']"
+      },
+      "duplicate_recall": {
+        "value": 0.0,
+        "min": 1.0,
+        "mandatory": true,
+        "status": "failed",
+        "reason": "1 case(s) produced no output: ['12-mailer-missing-config']"
+      },
+      "duplicate_precision": {
+        "value": 1.0,
+        "min": 1.0,
+        "mandatory": true,
+        "status": "not_run",
+        "reason": "1 case(s) produced no output: ['12-mailer-missing-config']"
+      },
+      "geval_faithfulness": {
+        "value": 0.0,
+        "min": 0.7,
+        "mandatory": true,
+        "status": "failed",
+        "reason": null
+      }
+    },
+    "passed": false,
+    "exit_code": 1,
+    "cases": [
+      {
+        "id": "01-checkout-keyerror",
+        "expected": {
+          "severity": "high",
+          "category": "functional",
+          "primary_signature": "sig_78639419da314aa0"
+        },
+        "actual": {
+          "severity": "high",
+          "category": "availability",
+          "primary_signature": "sig_a1b2c3d4e5f67890"
+        },
+        "problems": [
+          "category availability != functional",
+          "primary_signature sig_a1b2c3d4e5f67890 != sig_78639419da314aa0",
+          "cites signatures not produced by log.parse: ['sig_a1b2c3d4e5f67890', 'sig_f9e8d7c6b5a43210']"
+        ],
+        "run_error": null
+      },
+      {
+        "id": "02-checkout-keyerror-repeat",
+        "expected": {
+          "severity": "high",
+          "category": "functional",
+          "primary_signature": "sig_78639419da314aa0"
+        },
+        "actual": {
+          "severity": "high",
+          "category": "availability",
+          "primary_signature": "sig_a1b2c3d4e5f67890"
+        },
+        "problems": [
+          "category availability != functional",
+          "primary_signature sig_a1b2c3d4e5f67890 != sig_78639419da314aa0",
+          "cites signatures not produced by log.parse: ['sig_0987654321fedcba', 'sig_a1b2c3d4e5f67890']"
+        ],
+        "run_error": null
+      },
+      {
+        "id": "03-order-npe",
+        "expected": {
+          "severity": "high",
+          "category": "functional",
+          "primary_signature": "sig_dd2c7bf3d83e9dea"
+        },
+        "actual": {
+          "severity": "high",
+          "category": "availability",
+          "primary_signature": "sig_a1b2c3d4e5f67890"
+        },
+        "problems": [
+          "category availability != functional",
+          "primary_signature sig_a1b2c3d4e5f67890 != sig_dd2c7bf3d83e9dea",
+          "cites signatures not produced by log.parse: ['sig_0987654321fedcba', 'sig_a1b2c3d4e5f67890']"
+        ],
+        "run_error": null
+      },
+      {
+        "id": "04-order-npe-variant",
+        "expected": {
+          "severity": "high",
+          "category": "functional",
+          "primary_signature": "sig_42ea8dfaaabf4af6"
+        },
+        "actual": {
+          "severity": "low",
+          "category": "availability",
+          "primary_signature": "sig_0123456789abcdef"
+        },
+        "problems": [
+          "severity low != high",
+          "category availability != functional",
+          "primary_signature sig_0123456789abcdef != sig_42ea8dfaaabf4af6",
+          "cites signatures not produced by log.parse: ['sig_0123456789abcdef', 'sig_fedcba9876543210']"
+        ],
+        "run_error": null
+      },
+      {
+        "id": "05-cart-render-typeerror",
+        "expected": {
+          "severity": "medium",
+          "category": "functional",
+          "primary_signature": "sig_f7270fcf35580567"
+        },
+        "actual": {
+          "severity": "low",
+          "category": "availability",
+          "primary_signature": "sig_0123456789abcdef"
+        },
+        "problems": [
+          "severity low != medium",
+          "category availability != functional",
+          "primary_signature sig_0123456789abcdef != sig_f7270fcf35580567",
+          "cites signatures not produced by log.parse: ['sig_0123456789abcdef', 'sig_fedcba9876543210']"
+        ],
+        "run_error": null
+      },
+      {
+        "id": "06-ledger-deadlock",
+        "expected": {
+          "severity": "high",
+          "category": "data_integrity",
+          "primary_signature": "sig_8b1f7554088997c0"
+        },
+        "actual": {
+          "severity": "high",
+          "category": "availability",
+          "primary_signature": "sig_a1b2c3d4e5f67890"
+        },
+        "problems": [
+          "category availability != data_integrity",
+          "primary_signature sig_a1b2c3d4e5f67890 != sig_8b1f7554088997c0",
+          "cites signatures not produced by log.parse: ['sig_0987654321fedcba', 'sig_a1b2c3d4e5f67890']"
+        ],
+        "run_error": null
+      },
+      {
+        "id": "07-payment-go-panic",
+        "expected": {
+          "severity": "critical",
+          "category": "crash",
+          "primary_signature": "sig_0f97be74e344d289"
+        },
+        "actual": {
+          "severity": "low",
+          "category": "availability",
+          "primary_signature": "sig_a1b2c3d4e5f67890"
+        },
+        "problems": [
+          "severity low != critical",
+          "category availability != crash",
+          "primary_signature sig_a1b2c3d4e5f67890 != sig_0f97be74e344d289",
+          "cites signatures not produced by log.parse: ['sig_0987654321fedcba', 'sig_a1b2c3d4e5f67890']"
+        ],
+        "run_error": null
+      },
+      {
+        "id": "08-api-gateway-502",
+        "expected": {
+          "severity": "high",
+          "category": "availability",
+          "primary_signature": "sig_f4e098e0c7a3c948"
+        },
+        "actual": {
+          "severity": "low",
+          "category": "availability",
+          "primary_signature": "sig_c0ffee1234567890"
+        },
+        "problems": [
+          "severity low != high",
+          "primary_signature sig_c0ffee1234567890 != sig_f4e098e0c7a3c948",
+          "cites signatures not produced by log.parse: ['sig_c0ffee1234567890', 'sig_deadbeef09876543']"
+        ],
+        "run_error": null
+      },
+      {
+        "id": "09-auth-expired-token-accepted",
+        "expected": {
+          "severity": "critical",
+          "category": "security",
+          "primary_signature": "sig_15fe4a2749cd2ced"
+        },
+        "actual": {
+          "severity": "high",
+          "category": "availability",
+          "primary_signature": "sig_a1b2c3d4e5f67890"
+        },
+        "problems": [
+          "severity high != critical",
+          "category availability != security",
+          "primary_signature sig_a1b2c3d4e5f67890 != sig_15fe4a2749cd2ced",
+          "cites signatures not produced by log.parse: ['sig_0987654321fedcba', 'sig_a1b2c3d4e5f67890']"
+        ],
+        "run_error": null
+      },
+      {
+        "id": "10-search-slow-queries",
+        "expected": {
+          "severity": "medium",
+          "category": "performance",
+          "primary_signature": "sig_cf7d283a5990d07f"
+        },
+        "actual": {
+          "severity": "high",
+          "category": "availability",
+          "primary_signature": "sig_a1b2c3d4e5f67890"
+        },
+        "problems": [
+          "severity high != medium",
+          "category availability != performance",
+          "primary_signature sig_a1b2c3d4e5f67890 != sig_cf7d283a5990d07f",
+          "cites signatures not produced by log.parse: ['sig_0987654321fedcba', 'sig_a1b2c3d4e5f67890']"
+        ],
+        "run_error": null
+      },
+      {
+        "id": "11-deprecation-warnings",
+        "expected": {
+          "severity": "low",
+          "category": "configuration",
+          "primary_signature": null
+        },
+        "actual": {
+          "severity": "low",
+          "category": "availability",
+          "primary_signature": "sig_a1b2c3d4e5f67890"
+        },
+        "problems": [
+          "category availability != configuration",
+          "primary_signature sig_a1b2c3d4e5f67890 != None",
+          "cites signatures not produced by log.parse: ['sig_0987654321fedcba', 'sig_a1b2c3d4e5f67890']"
+        ],
+        "run_error": null
+      },
+      {
+        "id": "13-empty",
+        "expected": {
+          "severity": "low",
+          "category": "other",
+          "primary_signature": null
+        },
+        "actual": {
+          "severity": "low",
+          "category": "availability",
+          "primary_signature": "sig_a1b2c3d4e5f67890"
+        },
+        "problems": [
+          "category availability != other",
+          "primary_signature sig_a1b2c3d4e5f67890 != None",
+          "cites signatures not produced by log.parse: ['sig_0987654321fedcba', 'sig_a1b2c3d4e5f67890']"
+        ],
+        "run_error": null
+      },
+      {
+        "id": "14-pricing-typeerror-jsonl",
+        "expected": {
+          "severity": "medium",
+          "category": "functional",
+          "primary_signature": "sig_71ffcc4b1647d749"
+        },
+        "actual": {
+          "severity": "low",
+          "category": "availability",
+          "primary_signature": "sig_a1b2c3d4e5f67890"
+        },
+        "problems": [
+          "severity low != medium",
+          "category availability != functional",
+          "primary_signature sig_a1b2c3d4e5f67890 != sig_71ffcc4b1647d749",
+          "cites signatures not produced by log.parse: ['sig_0987654321fedcba', 'sig_a1b2c3d4e5f67890']"
+        ],
+        "run_error": null
+      },
+      {
+        "id": "12-mailer-missing-config",
+        "problems": [
+          "no output"
+        ],
+        "run_error": "ModelGatewayUnavailableError: 503: Could not connect to the model gateway."
+      }
+    ],
+    "duplicates": {
+      "precision": 1.0,
+      "recall": 0.0,
+      "false_merges": 0,
+      "missed_duplicates": 2,
+      "pairs": [
+        {
+          "pair": [
+            "02-checkout-keyerror-repeat",
+            "01-checkout-keyerror"
+          ],
+          "expected": "same",
+          "linked": false,
+          "method": "new",
+          "method_ok": false
+        },
+        {
+          "pair": [
+            "04-order-npe-variant",
+            "03-order-npe"
+          ],
+          "expected": "same",
+          "linked": false,
+          "method": "new",
+          "method_ok": false
+        },
+        {
+          "pair": [
+            "05-cart-render-typeerror",
+            "14-pricing-typeerror-jsonl"
+          ],
+          "expected": "distinct",
+          "linked": false
+        },
+        {
+          "pair": [
+            "01-checkout-keyerror",
+            "03-order-npe"
+          ],
+          "expected": "distinct",
+          "linked": false
+        }
+      ]
+    },
+    "geval": [
+      {
+        "case_id": "01-checkout-keyerror",
+        "score": 0.0,
+        "reason": "The actual output completely hallucinates the log analysis. It claims a database connection pool exhaustion issue with invented signatures like 'sig_f9e8d7c6b5a43210' and 'sig_a1b2c3d4e5f67890'. In contrast, the retrieval context clearly shows a KeyError ('total') in the checkout service (/app/checkout/cart.py) with completely different signatures (sig_78639419da314aa0 and sig_5f5a3d0221cbb4ef). Almost all factual claims regarding error types, components, and signatures are contradicted by the context."
+      },
+      {
+        "case_id": "02-checkout-keyerror-repeat",
+        "score": 0.0,
+        "reason": "The actual output completely hallucinates the log analysis. The retrieval context shows a KeyError for 'total' in checkout/cart.py during order placement, but the output claims the issue is a database connection pool exhaustion with unsupported signatures, root causes, and components."
+      },
+      {
+        "case_id": "03-order-npe",
+        "score": 0.0,
+        "reason": "The actual output completely hallucinates a database connection pool exhaustion issue involving ConnectionPoolManager, invented signatures, and mismatched root causes. The retrieval context clearly shows a NullPointerException in OrderService due to a null order object, meaning almost all factual claims in the output are contradicted or unsupported by the context."
+      },
+      {
+        "case_id": "04-order-npe-variant",
+        "score": 0.0,
+        "reason": "The actual output completely fabricates the issue. It reports database connection timeouts and pool exhaustion, whereas the retrieval context clearly shows a java.lang.NullPointerException caused by OrderRepository.find(long) returning null in OrderService.enrich. Almost every factual claim, including signatures, components, and root cause, contradicts the retrieval context."
+      },
+      {
+        "case_id": "05-cart-render-typeerror",
+        "score": 0.0,
+        "reason": "The actual output completely fabricates the root cause, evidence, signatures, and reproduction steps, describing a database connection timeout instead of the TypeError regarding 'quantity' in CartLine.js present in the retrieval context."
+      },
+      {
+        "case_id": "06-ledger-deadlock",
+        "score": 0.0,
+        "reason": "The actual output completely hallucinates the root cause, signatures, and evidence. The retrieval context shows database deadlocks and settlement batch rollbacks (signature sig_8b1f7554088997c0 and sig_30e2e2b3c7517ac2), whereas the output claims a database connection pool exhaustion with invented signatures and details."
+      },
+      {
+        "case_id": "07-payment-go-panic",
+        "score": 0.0,
+        "reason": "The actual output completely hallucinates the root cause, error types, and signatures. It claims a database connection timeout caused by network latency and provides a fake signature (\"sig_a1b2c3d4e5f67890\" and \"sig_0987654321fedcba\"), whereas the retrieval context clearly shows a Go panic due to a nil pointer dereference with the signature \"sig_0f97be74e344d289\" and frames in the payment gateway. Almost all factual claims are contradicted by the context."
+      },
+      {
+        "case_id": "08-api-gateway-502",
+        "score": 0.0,
+        "reason": "The actual output contains numerous unsupported and invented claims. It asserts a database connection timeout, a network partition root cause, and specific error signatures like sig_deadbeef09876543 and sig_c0ffee1234567890. However, the retrieval context only shows HTTP 502 errors on the POST /api/search route with the signature sig_f4e098e0c7a3c948. Because the output fabricates signatures, causes, and error details not found in the logs, it fails the evaluation steps."
+      },
+      {
+        "case_id": "09-auth-expired-token-accepted",
+        "score": 0.0,
+        "reason": "The actual output completely hallucinates an issue related to a Database Connection Pool, including invented signatures, error details, and root causes. The retrieval context actually shows an authentication security issue regarding expired tokens accepted for admin routes with verify_exp disabled. Because almost all factual claims in the output are contradicted or unsupported by the context, the alignment is nonexistent."
+      },
+      {
+        "case_id": "10-search-slow-queries",
+        "score": 0.0,
+        "reason": "The actual output invents multiple factual claims not supported by the retrieval context. It reports a connection pool timeout and signature sig_a1b2c3d4e5f67890, whereas the retrieval context actually shows query timeout errors with signature sig_cf7d283a5990d07f and message 'query timed out after 5000ms index=products_v3'."
+      },
+      {
+        "case_id": "11-deprecation-warnings",
+        "score": 0.0,
+        "reason": "The actual output includes multiple factual claims such as a database connection timeout error, specific signatures (sig_0987654321fedcba, sig_a1b2c3d4e5f67890), component names, and reproduction steps. However, the retrieval context clearly shows that there are zero errors, zero distinct signatures, and only two warning counts. Therefore, almost all claims in the output are unsupported and contradicted by the retrieval context."
+      },
+      {
+        "case_id": "13-empty",
+        "score": 0.0,
+        "reason": "The retrieval context indicates that the log bundle is empty with a total of zero lines and zero errors. However, the actual output invents multiple specific factual claims, including the affected component 'DatabaseSessionPool', error details, signatures, reproduction steps, and a root cause. Because virtually all claims are completely unsupported and contradicted by the empty log analysis, the output receives the lowest possible rating."
+      },
+      {
+        "case_id": "14-pricing-typeerror-jsonl",
+        "score": 0.0,
+        "reason": "The actual output claims a database connection timeout involving the database-connector component with signature sig_a1b2c3d4e5f67890. However, the retrieval context shows a TypeError concerning price calculation failures due to undefined quantity properties in discounts.js and quote.js with signature sig_71ffcc4b1647d749. Because the claims regarding components, signatures, root causes, and details are entirely unsupported and contradicted by the context, a low score is given."
+      }
+    ]
+  },
+  "budget": {
+    "max_calls": 100,
+    "max_cost_usd": 0.5,
+    "min_interval_s": 6.5,
+    "calls": {
+      "agent": 56,
+      "judge": 27,
+      "embedding": 0
+    },
+    "tokens": {
+      "agent": {
+        "input": 41039,
+        "output": 10781
+      },
+      "judge": {
+        "input": 28580,
+        "output": 2648
+      },
+      "embedding": {
+        "input": 0,
+        "output": 0
+      }
+    },
+    "estimated_cost_usd": {
+      "agent": 0.039264,
+      "judge": 0.015194,
+      "embedding": 0.0
+    },
+    "estimated_total_usd": 0.054458,
+    "prices_per_1m": {
+      "agent": {
+        "input": 0.3,
+        "output": 2.5
+      },
+      "judge": {
+        "input": 0.3,
+        "output": 2.5
+      }
+    },
+    "stop_reason": null,
+    "note": "Estimated at configured paid prices; free-tier calls are not billed unless the project has billing enabled."
+  }
+}

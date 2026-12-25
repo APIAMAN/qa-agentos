@@ -1,0 +1,34 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ac4: {"verdict": "NOT VERIFIED (a required gate did not run)", "baseline_exit": 1, "weakened_exit": 1}
+ac1_baseline: {"cases_evaluated": 14, "correct": 12, "accuracy": 0.8571, "model_generated": true, "verdict": "FAIL"}
+--- baseline
+FAILED   severity_accuracy       0.857 (min 0.9)
+PASSED   category_accuracy       0.786 (min 0.7)
+PASSED   signature_accuracy      1.000 (min 0.9)
+PASSED   grounding_rate          1.000 (min 1.0)
+PASSED   duplicate_recall        1.000 (min 1.0)
+PASSED   duplicate_precision     1.000 (min 1.0)
+PASSED   geval_faithfulness      1.000 (min 0.7)
+--- weakened
+NOT_RUN  severity_accuracy           - (min 0.9) - 14 case(s) produced no output: ['01-checkout-keyerror', '02-checkout-keyerror-repeat', '03-order-npe', '04-order-npe-variant', '05-cart-render-typeerror', '06-ledger-deadlock', '07-payment-go-panic', '08-api-gateway-502', '09-auth-expired-token-accepted', '10-search-slow-queries', '11-deprecation-warnings', '12-mailer-missing-config', '13-empty', '14-pricing-typeerror-jsonl']
+NOT_RUN  category_accuracy           - (min 0.7) - 14 case(s) produced no output: ['01-checkout-keyerror', '02-checkout-keyerror-repeat', '03-order-npe', '04-order-npe-variant', '05-cart-render-typeerror', '06-ledger-deadlock', '07-payment-go-panic', '08-api-gateway-502', '09-auth-expired-token-accepted', '10-search-slow-queries', '11-deprecation-warnings', '12-mailer-missing-config', '13-empty', '14-pricing-typeerror-jsonl']
+NOT_RUN  signature_accuracy          - (min 0.9) - 14 case(s) produced no output: ['01-checkout-keyerror', '02-checkout-keyerror-repeat', '03-order-npe', '04-order-npe-variant', '05-cart-render-typeerror', '06-ledger-deadlock', '07-payment-go-panic', '08-api-gateway-502', '09-auth-expired-token-accepted', '10-search-slow-queries', '11-deprecation-warnings', '12-mailer-missing-config', '13-empty', '14-pricing-typeerror-jsonl']
+NOT_RUN  grounding_rate              - (min 1.0) - 14 case(s) produced no output: ['01-checkout-keyerror', '02-checkout-keyerror-repeat', '03-order-npe', '04-order-npe-variant', '05-cart-render-typeerror', '06-ledger-deadlock', '07-payment-go-panic', '08-api-gateway-502', '09-auth-expired-token-accepted', '10-search-slow-queries', '11-deprecation-warnings', '12-mailer-missing-config', '13-empty', '14-pricing-typeerror-jsonl']
+FAILED   duplicate_recall        0.000 (min 1.0) - 14 case(s) produced no output: ['01-checkout-keyerror', '02-checkout-keyerror-repeat', '03-order-npe', '04-order-npe-variant', '05-cart-render-typeerror', '06-ledger-deadlock', '07-payment-go-panic', '08-api-gateway-502', '09-auth-expired-token-accepted', '10-search-slow-queries', '11-deprecation-warnings', '12-mailer-missing-config', '13-empty', '14-pricing-typeerror-jsonl']
+NOT_RUN  duplicate_precision     1.000 (min 1.0) - 14 case(s) produced no output: ['01-checkout-keyerror', '02-checkout-keyerror-repeat', '03-order-npe', '04-order-npe-variant', '05-cart-render-typeerror', '06-ledger-deadlock', '07-payment-go-panic', '08-api-gateway-502', '09-auth-expired-token-accepted', '10-search-slow-queries', '11-deprecation-warnings', '12-mailer-missing-config', '13-empty', '14-pricing-typeerror-jsonl']
+NOT_RUN  geval_faithfulness          - (min 0.7)
+budget: calls={'agent': 70, 'judge': 14, 'embedding': 0} estimated_usd={'agent': 0.049335, 'judge': 0.007981, 'embedding': 0.0} total=0.057316 stop=None
+exit 2 -> evals\results\acceptance-2026-12-02\ac4.json

@@ -30,6 +30,7 @@ ENV/
 # Node / Frontend
 node_modules/
 .next/
+*.tsbuildinfo
 out/
 .pnpm-debug.log*
 npm-debug.log*

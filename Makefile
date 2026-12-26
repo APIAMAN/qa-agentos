@@ -1,5 +1,9 @@
 .PHONY: help up down dev-api dev-web test lint migrate bootstrap
 
+# Compose looks for .env next to the compose file, so pass the root one explicitly when it exists.
+# The app itself reads .env from the current directory, so its targets run from the repo root.
+COMPOSE = docker compose $(if $(wildcard .env),--env-file .env) -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml
+
 help:
 	@echo "QA AgentOS — Makefile Commands"
 	@echo "  make up          - Start local Docker Compose stack"
@@ -12,13 +16,13 @@ help:
 	@echo "  make bootstrap    - Seed default admin user and demo project"
 
 up:
-	docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml up -d --build
+	$(COMPOSE) up -d --build
 
 down:
-	docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml down
+	$(COMPOSE) down
 
 dev-api:
-	cd apps/api && python -m uvicorn qa_agentos.main:app --reload --port 8000
+	python -m uvicorn qa_agentos.main:app --app-dir apps/api/src --reload --reload-dir apps/api/src --port 8000
 
 dev-web:
 	pnpm --filter web dev
@@ -33,7 +37,7 @@ lint:
 	pnpm --filter web typecheck
 
 migrate:
-	cd apps/api && alembic upgrade head
+	python -m alembic -c apps/api/alembic.ini upgrade head
 
 bootstrap:
 	python -m qa_agentos.core.bootstrap

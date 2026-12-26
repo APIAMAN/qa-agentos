@@ -23,7 +23,7 @@ POST /v1/runs/{id}/report:export    immutable JSON + HTML version (artifacts)
 ```
 
 Nothing here is a second runtime: the agent is YAML (`agents/bug-analyzer.yaml`,
-`prompts/bug-analyzer/2.0.0.md`), the tool is a registry entry (`tools.yaml`), and both run through
+`prompts/bug-analyzer/2.1.0.md`), the tool is a registry entry (`tools.yaml`), and both run through
 the existing dispatcher, gateway, approvals, retries, fencing and reaper.
 
 ## 2. `log.parse` (deterministic tool)
@@ -68,6 +68,7 @@ forbids citing signature ids that `log.parse` did not return.
 
 The stored output has the facts and `severity`, so reports, duplicate detection and evals read it as before.
 The step runs before the output is saved; if it cannot run, the run fails with `OUTPUT_TRANSFORM_FAILED`.
+Prompt 2.1.0 adds a definition for each `category`; the severity facts and rules are the same as in 2.0.0.
 The report page and HTML export show `severity` but not the facts (they are in the run's output JSON).
 
 Permissions: `artifact:read` and `member`. Registry sync does not set

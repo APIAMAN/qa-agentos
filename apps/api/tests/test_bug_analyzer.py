@@ -511,7 +511,7 @@ async def test_bug_analyzer_agent_end_to_end(pg_session: AsyncSession) -> None:
     assert len(seen) == 2
     assert all("SuperSecretPw1" not in body and "eyJhbGciOiJIUzI1NiJ9" not in body for body in seen)
     assert CASES[case_id]["expected"]["primary_signature"] in seen[1]
-    prompt = (REPO / "prompts" / "bug-analyzer" / "2.0.0.md").read_text(encoding="utf-8").splitlines()[0]
+    prompt = (REPO / "prompts" / "bug-analyzer" / "2.1.0.md").read_text(encoding="utf-8").splitlines()[0]
     assert prompt in seen[0]
 
 

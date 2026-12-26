@@ -49,15 +49,34 @@ out of memory). Prompt 1.2.0 (ordered severity rules) did not help: 13 of 16, an
 ([BUG_ANALYZER.md](BUG_ANALYZER.md) §3). A prototype with the same prompt text scored, on the same local
 model: 13 of 16 and 7 of 8 with parser 1.1.0; **15 of 16** and 7 of 8 with parser 1.2.0. Read this with care:
 it is one run per setup, some cases changed between runs with identical input, and the design was made after
-seeing all 24 cases. Category accuracy (0.625) stayed below its gate and G-Eval was not run. The tighter length
-limits of agent 2.0.0 were added after the prototype and **have not been run on a real model.**
+seeing all 24 cases. Category accuracy (0.625) stayed below its gate and G-Eval was not run.
+
+**Agent 2.0.0, three runs, 2026-12-26 (commit `774a077`, `qwen3:4b-instruct` on Ollama, CPU): AC1 FAIL in all three.**
+Each run used a different case order and an 8,192-token context.
+
+| | Run 1 | Run 2 | Run 3 | Min |
+|---|---|---|---|---|
+| Severity correct | 13/16 (0.812) | 14/16 (0.875) | 14/16 (0.875) | 0.90 |
+| Category accuracy | 0.625 | 0.625 | 0.625 | 0.70 |
+| Signatures, grounding, duplicates | 1.000 | 1.000 | 1.000 | |
+
+So the prototype's 15 of 16 was not repeatable. The same three cases caused every severity miss, each time
+because the model reported a wrong fact that the prompt already covers: 12 (`medium`→`high`, 3 of 3: emails
+called `core`), 10 (`medium`→`high`, 2 of 3: timed-out queries called `failed`) and 06 (`high`→`medium`, 2 of 3:
+"retry scheduled" taken as a result). The other 13 cases, including all fallback cases, were right every time.
+Category missed the same six cases every time: 03, 04, 06, 07, 12, 15. Every case gave a valid report without
+a repair; the longest reply was 667 tokens. G-Eval was not run (no judge model). About 28 minutes per run.
+
+**Prompt 2.1.0** defines each category, which 2.0.0 only listed; the severity text is unchanged. The definitions
+were written after seeing these misses, so a better score on the same cases is weak evidence.
+**It has not been run on a real model.**
 
 **Holdout (`--dataset-version holdout-v1`).** Prompt 1.2.0 was written with 14 and 15 in view, so v2 alone
 cannot show that it generalizes. The 8 holdout cases (4 `medium`, 3 `high`, 1 `critical`) were written after
 that prompt was final, but they have since been used to judge the two-step design: **they are used up. Add new
 cases before claiming that it generalizes.**
 
-Severity and category are labeled by hand with the severity definitions in `prompts/bug-analyzer/1.2.0.md`.
+Severity and category are labeled by hand, severity with the definitions in `prompts/bug-analyzer/1.2.0.md`.
 `expected.signatures` are the reviewed, frozen output of `log.parse` (parser 1.2.0); the backend
 suite fails if the parser drifts from them (`test_parser_matches_golden_signatures`). Changing the
 parser's output requires bumping `PARSER_VERSION` and the dataset version.

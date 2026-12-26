@@ -60,6 +60,16 @@ def test_rules_reach_every_labeled_severity_from_the_right_facts(version: str, c
         assert severity_from_facts(reference[case["id"]], expected["error_count"]) == expected["severity"], case["id"]
 
 
+def test_active_prompt_defines_every_allowed_answer() -> None:
+    root = find_registry_root()
+    agent = yaml.safe_load((root / "agents" / "bug-analyzer.yaml").read_text(encoding="utf-8"))
+    prompt = (root / agent["prompt_file"]).read_text(encoding="utf-8")
+    assert f"(v{agent['version']})" in prompt.splitlines()[0]
+    for field in ("category", "urgent_harm", "user_outcome"):
+        for value in agent["output_schema"]["properties"][field]["enum"]:
+            assert f"  - `{value}`: " in prompt, (field, value)
+
+
 async def _execute(db: AsyncSession, case_id: str, transform: Optional[OutputTransform], **out: Any) -> tuple[Run, RunExecutionResult]:
     storage = FakeStorage()
     run, art = await seed_bug_analyzer_run(db, storage, case_id)

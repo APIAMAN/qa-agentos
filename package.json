@@ -9,5 +9,10 @@
   },
   "devDependencies": {
     "typescript": "^5.7.2"
+  },
+  "pnpm": {
+    "overrides": {
+      "next>postcss": "^8.5.28"
+    }
   }
 }

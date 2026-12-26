@@ -43,13 +43,21 @@ is `critical`, had been hidden from the model.
 
 **Local run, 2026-12-26 (prompt 1.1.0, `qwen3:4b-instruct` on Ollama, CPU): AC1 FAIL.** 13 of 16 correct:
 14 and 15 were rated `high` although the reports mention the fallback, and 10 gave no output (Ollama ran
-out of memory). Prompt 1.2.0 answers this with ordered severity rules; **it has not been run on a real model.**
+out of memory). Prompt 1.2.0 (ordered severity rules) did not help: 13 of 16, and 5 of 8 on the holdout.
+
+**Two-step severity (agent 2.0.0).** The model reports facts and code decides the severity
+([BUG_ANALYZER.md](BUG_ANALYZER.md) §3). A prototype with the same prompt text scored, on the same local
+model: 13 of 16 and 7 of 8 with parser 1.1.0; **15 of 16** and 7 of 8 with parser 1.2.0. Read this with care:
+it is one run per setup, some cases changed between runs with identical input, and the design was made after
+seeing all 24 cases. Category accuracy (0.625) stayed below its gate and G-Eval was not run. The tighter length
+limits of agent 2.0.0 were added after the prototype and **have not been run on a real model.**
 
 **Holdout (`--dataset-version holdout-v1`).** Prompt 1.2.0 was written with 14 and 15 in view, so v2 alone
 cannot show that it generalizes. The 8 holdout cases (4 `medium`, 3 `high`, 1 `critical`) were written after
-the prompt was final. Do not tune against them; once they have shaped a change, replace them.
+that prompt was final, but they have since been used to judge the two-step design: **they are used up. Add new
+cases before claiming that it generalizes.**
 
-Severity and category are labeled by hand with the rubric in `prompts/bug-analyzer/1.2.0.md`.
+Severity and category are labeled by hand with the severity definitions in `prompts/bug-analyzer/1.2.0.md`.
 `expected.signatures` are the reviewed, frozen output of `log.parse` (parser 1.2.0); the backend
 suite fails if the parser drifts from them (`test_parser_matches_golden_signatures`). Changing the
 parser's output requires bumping `PARSER_VERSION` and the dataset version.

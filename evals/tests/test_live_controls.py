@@ -138,7 +138,9 @@ def _scripted_agent(handler_state: Dict[str, int]):
         if "DELIBERATELY WEAKENED" in system:  # weakened prompt: no tool, guesses
             answer: Dict[str, Any] = {
                 "title": "Some error occurred",
-                "severity": "low",
+                "urgent_harm": "none",
+                "user_flow": "non_core",
+                "user_outcome": "worked",
                 "category": "other",
                 "summary": "Something failed somewhere in the system.",
                 "root_cause": "Probably a database outage.",
@@ -150,7 +152,8 @@ def _scripted_agent(handler_state: Dict[str, int]):
             artifact_id = re.search(r'"log_artifact_id": "([0-9a-f-]{36})"', messages[-1]["content"]).group(1)  # type: ignore[union-attr]
             answer = {"tool_calls": [{"tool": "log.parse", "version": "1.0.0", "input_data": {"artifact_id": artifact_id}}]}
         else:
-            answer = REFERENCE[re.search(r'"name": "([^"]+)\.log"', tool_result).group(1)]  # type: ignore[union-attr]
+            reference = REFERENCE[re.search(r'"name": "([^"]+)\.log"', tool_result).group(1)]  # type: ignore[union-attr]
+            answer = {k: v for k, v in reference.items() if k != "severity"}  # code adds the severity
         return httpx.Response(
             200,
             json={

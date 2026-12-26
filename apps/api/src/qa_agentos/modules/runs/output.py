@@ -1,4 +1,11 @@
-"""Default output sink for succeeded runs: the output artifact plus declared post-processing.
+"""Default output transform and output sink for succeeded runs.
+
+Transforms: an agent version lists ``parameters.output_transforms`` (the Bug Analyzer declares
+``[bug_severity]``) to add fields that code, not the model, decides. They run on the validated output
+before it is saved, so the run, its artifact, reports and evaluations all see the same result. A
+transform that cannot run fails the run: an output without its derived fields is never stored.
+
+Sink: the output artifact plus declared post-processing.
 
 An agent version opts into post-processing with ``parameters.output_sinks`` (e.g. the Bug
 Analyzer declares ``[bug_store]``). Every step runs in its own savepoint inside the run's
@@ -9,20 +16,37 @@ and one failing step cannot undo the run or the other steps.
 
 from __future__ import annotations
 
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Awaitable, Callable, Dict, Mapping, Optional, Sequence
 
 import structlog
 from qa_agentos.core.config import settings
 from qa_agentos.models.domain import AgentVersion, Run
 from qa_agentos.modules.artifacts.service import store_run_output_artifact
 from qa_agentos.modules.bugs.service import BugStore
-from qa_agentos.runtime.executor import OutputSink
+from qa_agentos.modules.bugs.severity import add_bug_severity
+from qa_agentos.runtime.executor import OutputSink, OutputTransform
 from qa_agentos.runtime.gateway.embeddings import Embedder, embedder_from_settings
 from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = structlog.get_logger(__name__)
 
 EmbedderFactory = Callable[[], Optional[Embedder]]
+
+OUTPUT_TRANSFORMS: Mapping[str, Callable[[AsyncSession, Run, Mapping[str, Any]], Awaitable[Dict[str, Any]]]] = {
+    "bug_severity": add_bug_severity,
+}
+
+
+async def _run_output_transform(db: AsyncSession, run: Run, output: Dict[str, Any], names: Sequence[str]) -> Dict[str, Any]:
+    for name in names:
+        if name not in OUTPUT_TRANSFORMS:
+            raise ValueError(f"Unknown output transform: {name}")
+        output = await OUTPUT_TRANSFORMS[name](db, run, output)
+    return output
+
+
+#: Default transform used by the worker, the inline dispatcher and the evaluations.
+run_output_transform: OutputTransform = _run_output_transform
 
 
 def _artifact_name(run: Run) -> Optional[str]:

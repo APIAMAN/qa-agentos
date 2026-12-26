@@ -14,14 +14,21 @@ from qa_agentos.models.domain import APIKey, BugReport, Run, RunStep
 from qa_agentos.modules.bugs.service import BugStore
 from qa_agentos.modules.bugs.tools import LOG_PARSE_IMPLEMENTATION, make_log_parse
 from qa_agentos.modules.reports.service import validate_report
-from qa_agentos.modules.runs.output import make_run_output_sink
+from qa_agentos.modules.runs.output import make_run_output_sink, run_output_transform
 from qa_agentos.runtime.executor import RunExecutor
 from qa_agentos.runtime.gateway.embeddings import HashingEmbedder
 from qa_agentos.runtime.gateway.resolution import ModelResolver, ProviderPolicy
 from qa_agentos.runtime.tools.builtin.logparse import parse_log_text
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from test_bug_analyzer import _log, _scripted_gateway, _session_factory, bug_report_for, seed_bug_analyzer_run
+from test_bug_analyzer import (
+    _log,
+    _scripted_gateway,
+    _session_factory,
+    bug_report_for,
+    model_report_for,
+    seed_bug_analyzer_run,
+)
 from test_report_export import FakeStorage, fake_storage
 from test_reports_api import _agent_version, _project_with_key, _run
 
@@ -33,7 +40,7 @@ async def _run_bug_analyzer(db: AsyncSession, storage: FakeStorage, case_id: str
     client = _scripted_gateway(
         [
             {"tool_calls": [{"tool": "log.parse", "version": "1.0.0", "input_data": {"artifact_id": str(art.id)}}]},
-            bug_report_for(case_id, **out),
+            model_report_for(case_id, **out),
         ],
         [],
     )
@@ -42,6 +49,7 @@ async def _run_bug_analyzer(db: AsyncSession, storage: FakeStorage, case_id: str
         client,
         model_resolver=ModelResolver(ProviderPolicy(allowed_providers=frozenset({"mock"}), environment="test")),
         output_sink=make_run_output_sink(lambda: HashingEmbedder(256), duplicate_threshold=FAKE_THRESHOLD),
+        output_transform=run_output_transform,
         tool_implementations={LOG_PARSE_IMPLEMENTATION: make_log_parse(_session_factory(db))},
     )
     with (

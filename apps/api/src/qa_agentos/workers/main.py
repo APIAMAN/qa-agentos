@@ -24,7 +24,7 @@ from qa_agentos.core.errors import APIError
 from qa_agentos.core.logging import setup_logging
 from qa_agentos.models.domain import Run
 from qa_agentos.modules.bugs.tools import make_tool_implementations
-from qa_agentos.modules.runs.output import run_output_sink
+from qa_agentos.modules.runs.output import run_output_sink, run_output_transform
 from qa_agentos.modules.runs.recovery import fail_run_if_owned, reap_stale_runs
 from qa_agentos.modules.runs.sweeper import sweep_outbox
 from qa_agentos.runtime.events import (
@@ -267,6 +267,7 @@ async def execute_agent_run(
                         checkpointer=checkpointer,
                         assigned_attempt=fencing_attempt,
                         output_sink=output_sink,
+                        output_transform=run_output_transform,
                         tool_implementations=(
                             tool_implementations
                             if tool_implementations is not None

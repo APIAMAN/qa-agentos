@@ -229,7 +229,7 @@ def _scripted_agent_gateway() -> LiteLLMClient:
             answer: Dict[str, Any] = {"tool_calls": [{"tool": "log.parse", "version": "1.0.0", "input_data": {"artifact_id": artifact_id}}]}
         else:
             name = re.search(r'"name": "([^"]+)\.log"', tool_result).group(1)  # type: ignore[union-attr]
-            answer = REFERENCE[name]
+            answer = {k: v for k, v in REFERENCE[name].items() if k != "severity"}  # code adds the severity
         return httpx.Response(
             200,
             json={

@@ -13,6 +13,7 @@ import pytest
 import yaml
 from qa_agentos.models.domain import AgentDefinition, AgentVersion, Artifact, Project, Run, RunStep, ToolDefinition
 from qa_agentos.modules.bugs.tools import LOG_PARSE_IMPLEMENTATION, make_log_parse, make_tool_implementations
+from qa_agentos.modules.runs.output import run_output_transform
 from qa_agentos.registry.loader import find_registry_root, load_registry_catalog
 from qa_agentos.registry.sync import sync_registries
 from qa_agentos.runtime.executor import RunExecutor
@@ -38,6 +39,8 @@ REPO = find_registry_root()
 DATASET_DIR = REPO / "evals" / "datasets" / "bug-analyzer" / "v3"
 DATASET = yaml.safe_load((DATASET_DIR / "dataset.yaml").read_text(encoding="utf-8"))
 CASES = {c["id"]: c for c in DATASET["cases"]}
+REFERENCE = json.loads((DATASET_DIR / "reference_outputs.json").read_text(encoding="utf-8"))["outputs"]
+FACTS = ("urgent_harm", "user_flow", "user_outcome")
 
 
 def _log(case_id: str) -> str:
@@ -447,6 +450,7 @@ async def seed_bug_analyzer_run(db: AsyncSession, storage: FakeStorage, case_id:
 
 
 def bug_report_for(case_id: str, **overrides: Any) -> Dict[str, Any]:
+    """A stored bug report (severity already decided)."""
     exp = CASES[case_id]["expected"]
     report: Dict[str, Any] = {
         "title": f"Analysis of {case_id}",
@@ -464,6 +468,13 @@ def bug_report_for(case_id: str, **overrides: Any) -> Dict[str, Any]:
     return report
 
 
+def model_report_for(case_id: str, **overrides: Any) -> Dict[str, Any]:
+    """What the model returns: the facts behind the severity, never a severity."""
+    report = bug_report_for(case_id)
+    del report["severity"]
+    return {**report, **{f: REFERENCE[case_id][f] for f in FACTS}, **overrides}
+
+
 @pytest.mark.asyncio
 async def test_bug_analyzer_agent_end_to_end(pg_session: AsyncSession) -> None:
     storage = FakeStorage()
@@ -473,7 +484,7 @@ async def test_bug_analyzer_agent_end_to_end(pg_session: AsyncSession) -> None:
     client = _scripted_gateway(
         [
             {"tool_calls": [{"tool": "log.parse", "version": "1.0.0", "input_data": {"artifact_id": str(art.id)}}]},
-            bug_report_for(case_id, title="Expired tokens accepted on admin routes"),
+            model_report_for(case_id, title="Expired tokens accepted on admin routes"),
         ],
         seen,
     )
@@ -483,6 +494,7 @@ async def test_bug_analyzer_agent_end_to_end(pg_session: AsyncSession) -> None:
         client,
         model_resolver=resolver,
         tool_implementations={LOG_PARSE_IMPLEMENTATION: make_log_parse(_session_factory(pg_session))},
+        output_transform=run_output_transform,
     )
     with patch("qa_agentos.modules.bugs.tools.get_storage_client", return_value=storage):
         result = await executor.execute_run(run)
@@ -499,17 +511,18 @@ async def test_bug_analyzer_agent_end_to_end(pg_session: AsyncSession) -> None:
     assert len(seen) == 2
     assert all("SuperSecretPw1" not in body and "eyJhbGciOiJIUzI1NiJ9" not in body for body in seen)
     assert CASES[case_id]["expected"]["primary_signature"] in seen[1]
-    prompt = (REPO / "prompts" / "bug-analyzer" / "1.2.0.md").read_text(encoding="utf-8").splitlines()[0]
+    prompt = (REPO / "prompts" / "bug-analyzer" / "2.0.0.md").read_text(encoding="utf-8").splitlines()[0]
     assert prompt in seen[0]
 
 
 @pytest.mark.asyncio
-async def test_bug_analyzer_rejects_invalid_severity(pg_session: AsyncSession) -> None:
-    """The agent's output schema is enforced: an unknown severity is repaired or fails, never stored."""
+@pytest.mark.parametrize("override", [{"user_outcome": "catastrophic"}, {"severity": "low"}])
+async def test_bug_analyzer_rejects_invalid_facts(pg_session: AsyncSession, override: Dict[str, str]) -> None:
+    """The output schema is enforced: an unknown fact value, or a severity from the model, is never stored."""
     storage = FakeStorage()
     case_id = "11-deprecation-warnings"
     run, art = await seed_bug_analyzer_run(pg_session, storage, case_id)
-    bad = bug_report_for(case_id, severity="catastrophic")
+    bad = model_report_for(case_id, **override)
     client = _scripted_gateway(
         [{"tool_calls": [{"tool": "log.parse", "version": "1.0.0", "input_data": {"artifact_id": str(art.id)}}]}, bad],
         [],
@@ -520,6 +533,7 @@ async def test_bug_analyzer_rejects_invalid_severity(pg_session: AsyncSession) -
         client,
         model_resolver=resolver,
         tool_implementations={LOG_PARSE_IMPLEMENTATION: make_log_parse(_session_factory(pg_session))},
+        output_transform=run_output_transform,
     )
     with patch("qa_agentos.modules.bugs.tools.get_storage_client", return_value=storage):
         result = await executor.execute_run(run)

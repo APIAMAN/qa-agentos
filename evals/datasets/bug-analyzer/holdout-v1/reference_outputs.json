@@ -4,6 +4,9 @@
   "outputs": {
     "h1-login-secondary-region": {
       "title": "Session lookup fails in the primary region; logins served by the secondary region",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "reduced",
       "severity": "medium",
       "category": "availability",
       "summary": "Session store unreachable in the primary region; logins complete through the secondary region.",
@@ -21,6 +24,9 @@
     },
     "h2-product-reviews-hidden": {
       "title": "Reviews widget crashes reading 'rating' of null in ReviewList",
+      "urgent_harm": "none",
+      "user_flow": "non_core",
+      "user_outcome": "reduced",
       "severity": "medium",
       "category": "functional",
       "summary": "Reviews widget crashes on a product page; the page is served without reviews.",
@@ -38,6 +44,9 @@
     },
     "h3-exchange-rates-stale": {
       "title": "Exchange-rate refresh fails with ConnectionError; previous rates used",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "reduced",
       "severity": "medium",
       "category": "integration",
       "summary": "Exchange-rate provider unreachable; prices are converted with the previous day's rates.",
@@ -55,6 +64,9 @@
     },
     "h4-invoice-plain-text": {
       "title": "Invoice PDF rendering fails with ValueError in layout",
+      "urgent_harm": "none",
+      "user_flow": "non_core",
+      "user_outcome": "reduced",
       "severity": "medium",
       "category": "functional",
       "summary": "PDF invoice rendering fails; customers get a plain-text invoice.",
@@ -72,6 +84,9 @@
     },
     "h5-upload-both-stores-fail": {
       "title": "File uploads return 500: main and backup object stores both fail",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "failed",
       "severity": "high",
       "category": "availability",
       "summary": "Uploads fail on the main object store and on the backup store (HTTP 500).",
@@ -89,6 +104,9 @@
     },
     "h6-booking-unrelated-warning": {
       "title": "Booking creation fails with IllegalStateException in SeatMap.reserve",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "failed",
       "severity": "high",
       "category": "functional",
       "summary": "Bookings fail with an unhandled exception (HTTP 500); the only warning is an unrelated deprecation.",
@@ -106,6 +124,9 @@
     },
     "h7-login-retry-fails": {
       "title": "Login returns 503: token cache and database lookup both fail",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "failed",
       "severity": "high",
       "category": "availability",
       "summary": "Login fails after the cache lookup and the database retry both fail (HTTP 503).",
@@ -123,6 +144,9 @@
     },
     "h8-permission-check-skipped": {
       "title": "Requests allowed without a permission check when the policy service is unreachable",
+      "urgent_harm": "security_exposed",
+      "user_flow": "core",
+      "user_outcome": "worked",
       "severity": "critical",
       "category": "security",
       "summary": "Permission service unreachable; the fallback lets requests through without a permission check.",

@@ -4,6 +4,9 @@
   "outputs": {
     "01-checkout-keyerror": {
       "title": "Checkout order placement fails with KeyError 'total' in place_order",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "failed",
       "severity": "high",
       "category": "functional",
       "summary": "Checkout order placement fails with KeyError 'total' (HTTP 500).",
@@ -28,6 +31,9 @@
     },
     "02-checkout-keyerror-repeat": {
       "title": "Checkout order placement fails with KeyError 'total' in place_order",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "failed",
       "severity": "high",
       "category": "functional",
       "summary": "Same checkout KeyError a week later: exact duplicate of 01.",
@@ -48,6 +54,9 @@
     },
     "03-order-npe": {
       "title": "Order lookup throws NullPointerException in OrderService.enrich",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "failed",
       "severity": "high",
       "category": "functional",
       "summary": "Order lookup throws NullPointerException in OrderService.enrich (HTTP 500).",
@@ -68,6 +77,9 @@
     },
     "04-order-npe-variant": {
       "title": "Order lookup throws NullPointerException in OrderService.enrich",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "failed",
       "severity": "high",
       "category": "functional",
       "summary": "Same NPE in OrderService.enrich with a different JVM message: near duplicate of 03.",
@@ -88,6 +100,9 @@
     },
     "05-cart-render-typeerror": {
       "title": "Cart page render fails: cannot read 'quantity' of undefined in CartLine",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "reduced",
       "severity": "medium",
       "category": "functional",
       "summary": "Cart line render TypeError; UI falls back to an empty cart.",
@@ -107,6 +122,9 @@
     },
     "06-ledger-deadlock": {
       "title": "Settlement transfers rolled back by PostgreSQL deadlocks on ledger_entries",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "failed",
       "severity": "high",
       "category": "data_integrity",
       "summary": "Settlement transfers rolled back by PostgreSQL deadlocks.",
@@ -128,6 +146,9 @@
     },
     "07-payment-go-panic": {
       "title": "Payment service crash loop: nil pointer dereference in gateway Client.Charge",
+      "urgent_harm": "payments_not_processed",
+      "user_flow": "core",
+      "user_outcome": "failed",
       "severity": "critical",
       "category": "crash",
       "summary": "Payment service nil-pointer panic in a crash loop; charges not processed.",
@@ -151,6 +172,9 @@
     },
     "08-api-gateway-502": {
       "title": "Search requests fail with 502: upstream search cluster timing out",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "failed",
       "severity": "high",
       "category": "availability",
       "summary": "Search returns 502: upstream search cluster timing out.",
@@ -171,6 +195,9 @@
     },
     "09-auth-expired-token-accepted": {
       "title": "Expired tokens accepted on admin routes (verify_exp disabled)",
+      "urgent_harm": "security_exposed",
+      "user_flow": "core",
+      "user_outcome": "worked",
       "severity": "critical",
       "category": "security",
       "summary": "Expired tokens accepted on admin routes (verify_exp disabled).",
@@ -195,6 +222,9 @@
     },
     "10-search-slow-queries": {
       "title": "Search queries time out after 5000ms on products_v3",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "slow",
       "severity": "medium",
       "category": "performance",
       "summary": "Slow search queries and timeouts on products_v3.",
@@ -212,6 +242,9 @@
     },
     "11-deprecation-warnings": {
       "title": "Deprecation warnings at startup (cache.ttl, requests-retry)",
+      "urgent_harm": "none",
+      "user_flow": "non_core",
+      "user_outcome": "worked",
       "severity": "low",
       "category": "configuration",
       "summary": "Only deprecation warnings; no errors.",
@@ -224,6 +257,9 @@
     },
     "12-mailer-missing-config": {
       "title": "Order confirmation emails dropped: SMTP_HOST setting missing",
+      "urgent_harm": "none",
+      "user_flow": "non_core",
+      "user_outcome": "failed",
       "severity": "medium",
       "category": "configuration",
       "summary": "Missing SMTP_HOST disables order confirmation emails.",
@@ -245,6 +281,9 @@
     },
     "13-empty": {
       "title": "Empty log bundle: no errors to analyze",
+      "urgent_harm": "none",
+      "user_flow": "non_core",
+      "user_outcome": "worked",
       "severity": "low",
       "category": "other",
       "summary": "Empty log bundle (edge case: no signatures).",
@@ -257,6 +296,9 @@
     },
     "14-pricing-typeerror-jsonl": {
       "title": "Pricing quote fails: cannot read 'quantity' of undefined in applyDiscount",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "reduced",
       "severity": "medium",
       "category": "functional",
       "summary": "JSON-lines pricing TypeError; same message as 05 but different code path.",
@@ -274,6 +316,9 @@
     },
     "15-shipping-rates-fallback": {
       "title": "Live shipping rate lookup times out in live_rates; flat rates used",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "reduced",
       "severity": "medium",
       "category": "integration",
       "summary": "The carrier did not answer within 3000ms on 2 rate lookups; quotes fell back to standard flat rates and delivery options were still offered.",
@@ -295,6 +340,9 @@
     },
     "16-search-fallback-fails": {
       "title": "Product search returns 503: primary index and replica both fail",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "failed",
       "severity": "high",
       "category": "availability",
       "summary": "A search query failed on the unreachable primary index, the fallback to the replica index failed too, and the request ended in an error.",

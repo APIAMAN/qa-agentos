@@ -7,7 +7,7 @@ version: v3
 parser_version: 1.2.0
 provenance: Synthetic logs written for QA AgentOS; no customer data. Credentials, tokens and emails in fixtures
   are fake and exist to test redaction.
-labeling: Severity and category labeled by hand using the rubric in prompts/bug-analyzer/1.2.0.md.
+labeling: Severity and category labeled by hand using the severity definitions in prompts/bug-analyzer/1.2.0.md.
 cases:
 - id: 01-checkout-keyerror
   log: ../v1/logs/01-checkout-keyerror.log

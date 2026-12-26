@@ -9,10 +9,11 @@ semantics the pipeline relies on: [M3_RELIABILITY.md](M3_RELIABILITY.md) (M3-R).
 ```
 POST /v1/artifacts (log bundle, type log|text|json)
 POST /v1/runs {agent: bug-analyzer, input: {log_artifact_id}}
-  └─ worker → RunExecutor (generic runtime, unchanged)
+  └─ worker → RunExecutor (generic runtime)
        generate  → model asks for log.parse(artifact_id)
        tool      → log.parse (deterministic, sanitized summary; raw log never reaches the model)
        generate  → bug report JSON (validated against the agent output_schema, repaired ≤ 2×)
+       transform → bug_severity: code adds `severity` from the reported facts
        succeeded → run_output_sink (same transaction as the succeeded state)
                      ├─ output artifact  bug-analyzer-<run>.json
                      └─ bug_store        exact signature → embedding (+ structural guard) → new cluster
@@ -22,7 +23,7 @@ POST /v1/runs/{id}/report:export    immutable JSON + HTML version (artifacts)
 ```
 
 Nothing here is a second runtime: the agent is YAML (`agents/bug-analyzer.yaml`,
-`prompts/bug-analyzer/1.2.0.md`), the tool is a registry entry (`tools.yaml`), and both run through
+`prompts/bug-analyzer/2.0.0.md`), the tool is a registry entry (`tools.yaml`), and both run through
 the existing dispatcher, gateway, approvals, retries, fencing and reaper.
 
 ## 2. `log.parse` (deterministic tool)
@@ -46,13 +47,28 @@ The artifact-capable implementation is injected with the new optional
 
 ## 3. Bug Analyzer agent
 
-`agents/bug-analyzer.yaml`: input `{log_artifact_id, context?, environment?}`; output `title`,
-`severity` (`critical|high|medium|low`), `category`, `summary`, `root_cause`, `primary_signature`,
+`agents/bug-analyzer.yaml`: input `{log_artifact_id, context?, environment?}`; model output `title`,
+the severity facts (below), `category`, `summary`, `root_cause`, `primary_signature`,
 `evidence[{signature, detail}]`, `repro_steps`, `affected_component`, `confidence`. Allowed tools:
 `log.parse@1.0.0`. Parameters: `temperature 0`, `max_steps 4`, `max_repairs 2`,
-`output_sinks: [bug_store]`. The prompt carries the severity rubric and forbids citing signature ids
-that `log.parse` did not return. Prompt 1.2.0 decides severity by ordered rules: `critical`
-first, then whether a warning shows that the user still got a usable result (`medium`), then `high`.
+`max_output_tokens 2048`, `output_transforms: [bug_severity]`, `output_sinks: [bug_store]`. The prompt
+forbids citing signature ids that `log.parse` did not return.
+
+**Severity is decided by code (since agent 2.0.0).** The model reports facts and never a severity:
+`urgent_harm` (`none`, `core_service_down`, `data_lost_or_corrupted`, `security_exposed`,
+`payments_not_processed`), `user_flow` (`core`, `non_core`) and `user_outcome` (`worked`, `reduced`, `slow`,
+`failed`). `modules/bugs/severity.py` applies the first rule that matches:
+
+| Facts | Severity |
+|---|---|
+| any `urgent_harm` | `critical` |
+| the parser found no errors | `low` |
+| `failed` in a `core` flow | `high` |
+| anything else | `medium` |
+
+The stored output has the facts and `severity`, so reports, duplicate detection and evals read it as before.
+The step runs before the output is saved; if it cannot run, the run fails with `OUTPUT_TRANSFORM_FAILED`.
+The report page and HTML export show `severity` but not the facts (they are in the run's output JSON).
 
 Permissions: `artifact:read` and `member`. Registry sync does not set
 `ToolDefinition.required_permission` (DB default `member`), so every tool-using agent must hold it

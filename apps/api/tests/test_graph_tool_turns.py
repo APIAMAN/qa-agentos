@@ -14,13 +14,14 @@ import httpx
 import pytest
 from qa_agentos.models.domain import RunStep
 from qa_agentos.modules.bugs.tools import LOG_PARSE_IMPLEMENTATION, make_log_parse
+from qa_agentos.modules.runs.output import run_output_transform
 from qa_agentos.runtime.executor import RunExecutor
 from qa_agentos.runtime.gateway.client import LiteLLMClient
 from qa_agentos.runtime.gateway.resolution import ModelResolver, ProviderPolicy, ResolvedModel
 from qa_agentos.runtime.graph.nodes import _tool_request_turn, generate_node
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from test_bug_analyzer import _scripted_gateway, _session_factory, bug_report_for, seed_bug_analyzer_run
+from test_bug_analyzer import _scripted_gateway, _session_factory, model_report_for, seed_bug_analyzer_run
 from test_report_export import FakeStorage
 
 SCHEMA = {
@@ -41,6 +42,7 @@ def _executor(db: AsyncSession, client: LiteLLMClient) -> RunExecutor:
         client,
         model_resolver=ModelResolver(ProviderPolicy(allowed_providers=frozenset({"mock"}), environment="test")),
         tool_implementations={LOG_PARSE_IMPLEMENTATION: make_log_parse(_session_factory(db))},
+        output_transform=run_output_transform,
     )
 
 
@@ -53,7 +55,7 @@ async def test_tool_turn_json_mode_then_strict_final_schema(pg_session: AsyncSes
     client = _scripted_gateway(
         [
             {"tool_calls": [{"tool": "log.parse", "version": "1.0.0", "input_data": {"artifact_id": str(art.id)}}]},
-            bug_report_for(case_id),
+            model_report_for(case_id),
         ],
         seen,
     )
@@ -64,7 +66,9 @@ async def test_tool_turn_json_mode_then_strict_final_schema(pg_session: AsyncSes
     first, final = _formats(seen)
     assert first == {"type": "json_object"}  # the model can express {"tool_calls": [...]}
     assert final["type"] == "json_schema" and final["json_schema"]["strict"] is True
-    assert final["json_schema"]["schema"]["properties"]["severity"]["enum"] == ["critical", "high", "medium", "low"]
+    properties = final["json_schema"]["schema"]["properties"]
+    assert properties["user_outcome"]["enum"] == ["worked", "reduced", "slow", "failed"] and "severity" not in properties
+    assert all(json.loads(body)["max_tokens"] == 2048 for body in seen)  # parameters.max_output_tokens
     assert "Tool 'log.parse' result" in seen[1]  # continuation carries the tool result
     steps = (await pg_session.execute(select(RunStep).where(RunStep.run_id == run.id))).scalars().all()
     assert any(s.step_type == "tool_call" or s.node == "execute_tools" for s in steps)
@@ -79,7 +83,7 @@ async def test_invalid_final_output_rejected_with_strict_repairs(pg_session: Asy
     client = _scripted_gateway(
         [
             {"tool_calls": [{"tool": "log.parse", "version": "1.0.0", "input_data": {"artifact_id": str(art.id)}}]},
-            bug_report_for(case_id, severity="catastrophic"),
+            model_report_for(case_id, user_outcome="catastrophic"),
         ],
         seen,
     )

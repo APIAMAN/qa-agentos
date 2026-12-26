@@ -24,8 +24,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = structlog.get_logger(__name__)
 
-SEVERITY_RANK = {"low": 1, "medium": 2, "high": 3, "critical": 4}
 LOG_PARSE_NODE_PREFIX = "tool:log.parse@"
+SEVERITY_RANK = {"low": 1, "medium": 2, "high": 3, "critical": 4}
 NEIGHBOURS = 5
 #: Dimension covered by the partial HNSW index (migration 0006_m3_bug_embedding_index; D1 Gemini).
 INDEXED_DIMENSIONS = 1536

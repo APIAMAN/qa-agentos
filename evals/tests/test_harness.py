@@ -55,13 +55,24 @@ def test_reference_outputs_pass_every_deterministic_gate() -> None:
     assert report["meta"]["outputs_are_model_generated"] is False
 
 
+def test_v1_dataset_still_scores_outputs_recorded_against_it() -> None:
+    """v2 reuses the v1 cases unchanged, and the current parser still produces the v1 signatures."""
+    v1 = load_dataset(version="v1")
+    assert [(c.id, c.log_text, c.expected) for c in v1.cases] == [(c.id, c.log_text, c.expected) for c in DATASET.cases[: len(v1.cases)]]
+    reference = load_outputs(v1.root / "reference_outputs.json")
+    report = asyncio.run(
+        evaluate(mode="replay", dataset=v1, outputs=reference, thresholds=THRESHOLDS, embedder=HashingEmbedder(256), duplicate_threshold=0.80)
+    )
+    assert report["exit_code"] == EXIT_PASS and report["meta"]["dataset"] == "bug-analyzer/v1"
+
+
 def test_severity_regression_fails_the_gate() -> None:
     degraded = copy.deepcopy(REFERENCE)
     for case_id in ["01-checkout-keyerror", "07-payment-go-panic"]:
         degraded[case_id]["severity"] = "low"
     report = _evaluate(degraded)
     gate = report["gates"]["severity_accuracy"]
-    assert gate["status"] == "failed" and gate["value"] == pytest.approx(12 / 14)  # below 9/10
+    assert gate["status"] == "failed" and gate["value"] == pytest.approx(14 / 16)  # below 9/10
     assert report["exit_code"] == EXIT_BELOW_THRESHOLD
     problems = {c["id"]: c["problems"] for c in report["cases"]}
     assert "severity low != critical" in problems["07-payment-go-panic"]
@@ -71,7 +82,7 @@ def test_one_wrong_severity_still_meets_ac1() -> None:
     nearly = copy.deepcopy(REFERENCE)
     nearly["06-ledger-deadlock"]["severity"] = "medium"
     report = _evaluate(nearly)
-    assert report["gates"]["severity_accuracy"]["value"] == pytest.approx(13 / 14)
+    assert report["gates"]["severity_accuracy"]["value"] == pytest.approx(15 / 16)
     assert report["gates"]["severity_accuracy"]["status"] == "passed"
 
 

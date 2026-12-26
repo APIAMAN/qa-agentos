@@ -12,24 +12,31 @@ evals/
   thresholds.yaml                  gates and the modes in which each is mandatory
   run.py                           CLI entry point (qa_evals/runner.py)
   embeddings_benchmark.py          D1 benchmark / threshold calibration
-  datasets/bug-analyzer/v1/
-    logs/*.log                     14 synthetic, sanitized log bundles
+  datasets/bug-analyzer/v1/        frozen: 14 cases, used by the 2026-12-02 evidence
+  datasets/bug-analyzer/v2/        current: the v1 cases plus 2
+    logs/*.log                     synthetic, sanitized log bundles (01-14 are read from v1/logs)
     dataset.yaml                   labels, frozen log.parse signatures, duplicate / distinct pairs
     reference_outputs.json         hand-written reference reports (harness self-test only)
   qa_evals/                        dataset, scoring, judge (DeepEval G-Eval), live runner
   tests/test_harness.py            gate mechanics (keyless)
 ```
 
-## 2. Golden dataset v1
+## 2. Golden dataset v2
 
-14 cases written for QA AgentOS (no customer data; the credentials, tokens and emails in fixtures
+16 cases written for QA AgentOS (no customer data; the credentials, tokens and emails in fixtures
 are fake and exist to exercise redaction): Python, JVM, Node, Go, JSON-lines, PostgreSQL, nginx
-access/error logs; severities critical ×2, high ×6, medium ×4, low ×2; an exact duplicate pair
+access/error logs; severities critical ×2, high ×7, medium ×5, low ×2; an exact duplicate pair
 (01/02), a near-duplicate pair with a different signature (03/04), a same-message/different-code
 pair that must not merge (05/14), a warnings-only log and an empty log.
 
-Severity and category are labeled by hand with the rubric in `prompts/bug-analyzer/1.0.0.md`.
-`expected.signatures` are the reviewed, frozen output of `log.parse` (parser 1.0.0); the backend
+v2 (2026-12-26) keeps every v1 case and label and adds 15 (the fallback works: `medium`) and 16 (the
+fallback fails too: `high`). It goes with parser 1.1.0, which returns warning messages, and prompt
+1.1.0: in the 2026-12-02 runs the model rated 05 and 14 too high, and the parser had dropped the
+warnings that show the fallback. **Not yet run on a real model.** With 16 cases AC1 needs 15 correct.
+Replay outputs recorded before v2 with `--dataset-version v1`.
+
+Severity and category are labeled by hand with the rubric in `prompts/bug-analyzer/1.1.0.md`.
+`expected.signatures` are the reviewed, frozen output of `log.parse` (parser 1.1.0); the backend
 suite fails if the parser drifts from them (`test_parser_matches_golden_signatures`). Changing the
 parser's output requires bumping `PARSER_VERSION` and the dataset version.
 
@@ -101,7 +108,7 @@ export LITELLM_ENDPOINT=http://localhost:4000 LITELLM_MASTER_KEY=<local master k
 
 uv run --project evals python evals/run.py --mode ac4 --dry-run                      # plan, no calls
 uv run --project evals python evals/run.py --mode preflight --allow-live            # 2 calls
-uv run --project evals python evals/run.py --mode live --allow-live --max-calls 50  # AC1 (14 cases)
+uv run --project evals python evals/run.py --mode live --allow-live --max-calls 50  # AC1 (16 cases)
 uv run --project evals python evals/run.py --mode ac4 --allow-live --max-calls 100  # AC4 baseline vs weakened
 
 # free tier with a small daily quota: run subsets on different days, then merge

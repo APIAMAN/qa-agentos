@@ -23,6 +23,8 @@ from qa_agentos.runtime.tools.builtin.logparse import (
     MAX_INLINE_CHARS,
     MAX_INPUT_BYTES,
     MAX_SIGNATURES,
+    MAX_WARNINGS,
+    PARSER_VERSION,
     log_parse,
     parse_log_text,
     redact_secrets,
@@ -34,7 +36,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from test_report_export import FakeStorage
 
 REPO = find_registry_root()
-DATASET_DIR = REPO / "evals" / "datasets" / "bug-analyzer" / "v1"
+DATASET_DIR = REPO / "evals" / "datasets" / "bug-analyzer" / "v2"
 DATASET = yaml.safe_load((DATASET_DIR / "dataset.yaml").read_text(encoding="utf-8"))
 CASES = {c["id"]: c for c in DATASET["cases"]}
 
@@ -131,6 +133,42 @@ def test_parser_edge_cases_and_limits() -> None:
 
     huge = parse_log_text("ERROR boom\n" * (MAX_INPUT_BYTES // 10))
     assert huge["truncated"] is True and huge["signatures"][0]["count"] > 1
+
+
+def _warnings(text: str) -> List[Tuple[int, str]]:
+    return [(w["count"], w["message"]) for w in parse_log_text(text)["warnings"]]
+
+
+def test_warning_messages_reach_the_summary() -> None:
+    """Severity depends on whether a fallback worked, and only warnings say so (cases 05, 14, 15, 16)."""
+    assert _warnings(_log("05-cart-render-typeerror")) == [(1, "falling back to empty cart view")]
+    assert _warnings(_log("14-pricing-typeerror-jsonl")) == [(1, "serving cached price")]
+    assert _warnings(_log("15-shipping-rates-fallback")) == [(2, "using standard flat rates; delivery options still offered")]
+    assert _warnings(_log("16-search-fallback-fails")) == [(1, "falling back to replica index")]
+    assert _warnings(_log("01-checkout-keyerror")) == [] and _warnings("") == []
+
+
+def test_warnings_are_grouped_redacted_and_capped() -> None:
+    text = (
+        "2026-01-01 10:00:00 WARN  [db] retry 1 of 5\n"
+        "2026-01-01 10:00:05 WARN  [db] retry 2 of 5\n"
+        '{"time":"2026-01-01T10:00:09Z","level":"warn","msg":"login retry password=hunter2 for jane.doe@example.com"}\n'
+    )
+    out = parse_log_text(text)
+    assert out["warnings"][0] == {
+        "message": "retry <n> of <n>",
+        "count": 2,
+        "first_seen": "2026-01-01T10:00:00+00:00",
+        "last_seen": "2026-01-01T10:00:05+00:00",
+    }
+    assert "hunter2" not in json.dumps(out) and "jane.doe" not in json.dumps(out)
+    # Warnings are context only: they never become bug signatures.
+    assert out["signatures"] == [] and out["primary_signature"] is None and out["error_count"] == 0
+
+    many = parse_log_text("\n".join(f"WARN kind-{chr(97 + i)} " + "x" * 600 for i in range(MAX_WARNINGS + 5)))
+    assert len(many["warnings"]) == MAX_WARNINGS and many["truncated"] is True
+    assert many["warning_count"] == MAX_WARNINGS + 5
+    jsonschema.validate(many, _tool_contract("log.parse").output_schema)
 
 
 @pytest.mark.asyncio
@@ -406,7 +444,7 @@ async def test_bug_analyzer_agent_end_to_end(pg_session: AsyncSession) -> None:
     assert len(seen) == 2
     assert all("SuperSecretPw1" not in body and "eyJhbGciOiJIUzI1NiJ9" not in body for body in seen)
     assert CASES[case_id]["expected"]["primary_signature"] in seen[1]
-    prompt = (REPO / "prompts" / "bug-analyzer" / "1.0.0.md").read_text(encoding="utf-8").splitlines()[0]
+    prompt = (REPO / "prompts" / "bug-analyzer" / "1.1.0.md").read_text(encoding="utf-8").splitlines()[0]
     assert prompt in seen[0]
 
 
@@ -435,7 +473,7 @@ async def test_bug_analyzer_rejects_invalid_severity(pg_session: AsyncSession) -
 
 
 def test_dataset_is_well_formed() -> None:
-    assert DATASET["parser_version"] == "1.0.0"
+    assert DATASET["parser_version"] == PARSER_VERSION
     severities = [c["expected"]["severity"] for c in DATASET["cases"]]
     assert len(severities) >= 10 and {"critical", "high", "medium", "low"} <= set(severities)
     for dup in DATASET["duplicates"]:

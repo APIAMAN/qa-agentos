@@ -1,7 +1,8 @@
 """Deterministic log parser behind the ``log.parse`` tool.
 
 Turns a raw log bundle into a small, sanitized, structured summary that is safe to hand to a
-model: error signatures with counts, exception types, top stack frames and the time window.
+model: error signatures with counts, exception types, top stack frames, warning messages and the
+time window.
 Same input → same output (no clock, no randomness), so signatures are stable across runs and
 usable for duplicate detection.
 
@@ -20,10 +21,11 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
 
 from qa_agentos.runtime.tools.errors import ToolInputInvalidError
 
-PARSER_VERSION = "1.0.0"
+PARSER_VERSION = "1.1.0"
 MAX_INPUT_BYTES = 2 * 1024 * 1024  # artifact input
 MAX_INLINE_CHARS = 64 * 1024  # inline ``text`` input
 MAX_SIGNATURES = 25
+MAX_WARNINGS = 10
 MAX_SAMPLES = 3
 MAX_FRAMES = 5
 MAX_LINE_CHARS = 500
@@ -248,6 +250,35 @@ class _Collector:
                 sig.samples.append(clipped)
 
 
+@dataclass
+class _Warning:
+    message: str
+    first_line: int
+    count: int = 0
+    first_seen: Optional[str] = None
+    last_seen: Optional[str] = None
+
+
+class _WarningCollector:
+    """Warnings grouped by normalized message. They carry no signature id: only errors identify a bug."""
+
+    def __init__(self) -> None:
+        self.items: Dict[str, _Warning] = {}
+
+    def add(self, message: str, ts: Optional[str], line_no: int) -> None:
+        norm = normalize_message(message)
+        if not norm:
+            return
+        item = self.items.setdefault(norm, _Warning(message=norm, first_line=line_no))
+        item.count += 1
+        if ts:
+            item.first_seen = min(filter(None, [item.first_seen, ts]))
+            item.last_seen = max(filter(None, [item.last_seen, ts]))
+
+    def ranked(self) -> List[_Warning]:
+        return sorted(self.items.values(), key=lambda w: (-w.count, w.first_line))
+
+
 def _json_record(line: str) -> Optional[Mapping[str, Any]]:
     stripped = line.strip()
     if not (stripped.startswith("{") and stripped.endswith("}")):
@@ -269,6 +300,7 @@ def parse_log_text(text: str) -> Dict[str, Any]:
     lines = redacted.splitlines()
 
     col = _Collector()
+    warnings = _WarningCollector()
     formats: Dict[str, int] = {}
     level_counts = {"error": 0, "warning": 0}
     timestamps: List[str] = []
@@ -322,6 +354,7 @@ def parse_log_text(text: str) -> Dict[str, Any]:
                 )
             elif lvl in ("warning",):
                 level_counts["warning"] += 1
+                warnings.add(str(record.get("message") or record.get("msg") or line.strip()), rec_ts, i + 1)
             i += 1
             continue
 
@@ -450,6 +483,7 @@ def parse_log_text(text: str) -> Dict[str, Any]:
             )
         elif line_level == "warning":
             level_counts["warning"] += 1
+            warnings.add(stripped_line, ts or last_ts, i + 1)
         i += 1
 
     sig_list = [col.sigs[s] for s in col.order]
@@ -472,7 +506,8 @@ def parse_log_text(text: str) -> Dict[str, Any]:
         }
         for s in ranked[:MAX_SIGNATURES]
     ]
-    if len(ranked) > MAX_SIGNATURES:
+    ranked_warnings = warnings.ranked()
+    if len(ranked) > MAX_SIGNATURES or len(ranked_warnings) > MAX_WARNINGS:
         truncated = True
 
     if not formats:
@@ -492,6 +527,10 @@ def parse_log_text(text: str) -> Dict[str, Any]:
         "time_window": {"start": min(timestamps), "end": max(timestamps)} if timestamps else None,
         "primary_signature": signatures[0]["signature"] if signatures else None,
         "signatures": signatures,
+        "warnings": [
+            {"message": w.message, "count": w.count, "first_seen": w.first_seen, "last_seen": w.last_seen}
+            for w in ranked_warnings[:MAX_WARNINGS]
+        ],
         "redactions": redaction_count,
         "truncated": truncated,
     }

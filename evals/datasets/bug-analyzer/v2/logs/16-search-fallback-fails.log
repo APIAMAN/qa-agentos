@@ -1,0 +1,8 @@
+2026-11-16 08:05:10.010  INFO [search] GET /api/search q=boots
+2026-11-16 08:05:10.480 ERROR [search] primary index query failed
+com.shop.search.IndexUnavailableException: primary index is not reachable
+	at com.shop.search.IndexClient.query(IndexClient.java:88)
+	at com.shop.search.SearchService.find(SearchService.java:41)
+2026-11-16 08:05:10.482  WARN [search] falling back to replica index
+2026-11-16 08:05:10.930 ERROR [search] replica index query failed; no results returned
+2026-11-16 08:05:10.932 ERROR [http] GET /api/search responded 503

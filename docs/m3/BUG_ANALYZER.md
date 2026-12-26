@@ -22,7 +22,7 @@ POST /v1/runs/{id}/report:export    immutable JSON + HTML version (artifacts)
 ```
 
 Nothing here is a second runtime: the agent is YAML (`agents/bug-analyzer.yaml`,
-`prompts/bug-analyzer/1.0.0.md`), the tool is a registry entry (`tools.yaml`), and both run through
+`prompts/bug-analyzer/1.1.0.md`), the tool is a registry entry (`tools.yaml`), and both run through
 the existing dispatcher, gateway, approvals, retries, fencing and reaper.
 
 ## 2. `log.parse` (deterministic tool)
@@ -32,10 +32,10 @@ Code: `runtime/tools/builtin/logparse.py` (pure) and `modules/bugs/tools.py` (ar
 | Aspect | Behaviour |
 |---|---|
 | Formats | Python tracebacks, JVM traces (`Caused by`), Node errors, Go panics, JSON lines, leveled text, HTTP access logs (5xx) |
-| Output | `signatures[]` (id, kind, exception_type, normalized message, level, count, first/last seen, top 5 frames, 3 samples), `primary_signature`, counts, `time_window`, `redactions`, `truncated`; schema in `tools.yaml` |
+| Output | `signatures[]` (id, kind, exception_type, normalized message, level, count, first/last seen, top 5 frames, 3 samples), `warnings[]` (parser 1.1.0: normalized message, count, first/last seen; no signature id, context only), `primary_signature`, counts, `time_window`, `redactions`, `truncated`; schema in `tools.yaml` |
 | Signature | `sig_` + 16 hex of SHA-256(exception type, normalized message, top 3 frames). Ids, UUIDs, numbers, timestamps, line/column numbers are normalized away, so recurrences match |
 | Redaction | Private keys, JWTs, bearer/basic tokens, AWS/Stripe/GitHub/Slack/NVIDIA/Google/QA-AgentOS keys, URL passwords, `password=`/`token=`/`api_key:`/`cookie` values, emails, card-like numbers. Applied before parsing, so samples and messages are clean |
-| Limits | artifact ≤ 2 MiB parsed (MinIO range read; larger objects are never read whole), inline `text` ≤ 64 KiB, ≤ 25 signatures, lines clipped at 500 chars |
+| Limits | artifact ≤ 2 MiB parsed (MinIO range read; larger objects are never read whole), inline `text` ≤ 64 KiB, ≤ 25 signatures, ≤ 10 distinct warnings (most frequent first), lines clipped at 500 chars |
 | Isolation | `artifact_id` is resolved only inside the run's project; "not found" and "other project" give the same error |
 | Errors | Bad input → `TOOL_INPUT_INVALID` (not retried); storage errors are transient (retried by the dispatcher policy) |
 
@@ -50,7 +50,8 @@ The artifact-capable implementation is injected with the new optional
 `evidence[{signature, detail}]`, `repro_steps`, `affected_component`, `confidence`. Allowed tools:
 `log.parse@1.0.0`. Parameters: `temperature 0`, `max_steps 4`, `max_repairs 2`,
 `output_sinks: [bug_store]`. The prompt carries the severity rubric and forbids citing signature ids
-that `log.parse` did not return.
+that `log.parse` did not return. Prompt 1.1.0 rates errors with a fallback by what the user got: a
+fallback that worked is `medium`, one that failed too is `high`.
 
 Permissions: `artifact:read` and `member`. Registry sync does not set
 `ToolDefinition.required_permission` (DB default `member`), so every tool-using agent must hold it

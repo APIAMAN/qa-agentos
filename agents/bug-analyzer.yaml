@@ -5,9 +5,9 @@ description: >
   evidence-backed bug report: severity, category, summary, likely root cause, evidence and the
   primary error signature used for duplicate detection.
 kind: generic_react
-version: 1.0.0
+version: 1.1.0
 status: active
-prompt_file: prompts/bug-analyzer/1.0.0.md
+prompt_file: prompts/bug-analyzer/1.1.0.md
 
 parameters:
   temperature: 0.0

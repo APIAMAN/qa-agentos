@@ -278,8 +278,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--mode", choices=["reference", "replay", *LIVE_MODES], default="reference")
     ap.add_argument("--outputs", type=pathlib.Path, action="append", help="recorded outputs JSON (replay; repeat to merge)")
     ap.add_argument("--thresholds", type=pathlib.Path, default=EVALS_DIR / "thresholds.yaml")
-    ap.add_argument("--out", type=pathlib.Path, default=EVALS_DIR / "results" / "bug-analyzer-v1.json")
+    ap.add_argument("--out", type=pathlib.Path, default=EVALS_DIR / "results" / "bug-analyzer-v2.json")
     ap.add_argument("--embedder", choices=["fake", "gateway"], default="fake", help="duplicate-gate embedder (default fake: no embedding calls)")
+    ap.add_argument("--dataset-version", choices=["v1", "v2"], default="v2", help="v1 only to replay outputs recorded before v2")
     ap.add_argument("--cases", default=None, help="comma-separated case ids (default: all)")
     ap.add_argument("--max-cases", type=int, default=None)
     ap.add_argument("--prompt-file", type=pathlib.Path, default=None, help="live: run the agent with this system prompt instead")
@@ -292,7 +293,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = ap.parse_args(argv)
     env = os.environ
     case_ids = [c.strip() for c in args.cases.split(",") if c.strip()] if args.cases else None
-    dataset = subset(load_dataset(), case_ids)
+    dataset = subset(load_dataset(version=args.dataset_version), case_ids)
     if args.max_cases:
         dataset = subset(dataset, [c.id for c in dataset.cases[: args.max_cases]])
     thresholds = yaml.safe_load(args.thresholds.read_text(encoding="utf-8"))
@@ -363,7 +364,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             errors[case_id] = f"not run: {budget.stop_reason or 'catalog spend cap reached'}"
         extra = {"prompt": label, "agent": live.agent, "models": live.models, "tool_calls": live.tool_calls, "catalog_cost_usd": round(live.cost_usd, 6)}
         recorded = args.out.with_name(f"{args.out.stem}-{label}-outputs.json")
-        recorded.write_text(json.dumps({"dataset": "bug-analyzer/v1", "meta": extra, "outputs": outputs}, indent=2), encoding="utf-8")
+        recorded.write_text(json.dumps({"dataset": f"{dataset.name}/{dataset.version}", "meta": extra, "outputs": outputs}, indent=2), encoding="utf-8")
         return outputs, errors, extra
 
     async def run() -> Tuple[int, Dict[str, Any]]:

@@ -12,7 +12,7 @@ The M3-R reliability handoff follows below.
 | Reports | `modules/reports/` (schema 1.1, builder, HTML, export, versions), migration `0004_m3_reports`, `main.py` (+2 lines) |
 | Log parser tool | `runtime/tools/builtin/logparse.py`, `tools.yaml` (`log.parse`), `runtime/tools/dispatcher.py` (+mapping), `runtime/storage.py` (optional `max_bytes` range read) |
 | Tool injection | `runtime/executor.py` (optional `tool_implementations`; sink may return extra event fields), `modules/bugs/tools.py`, `workers/main.py`, `modules/runs/dispatcher.py` |
-| Agent | `agents/bug-analyzer.yaml`, `prompts/bug-analyzer/1.0.0.md` |
+| Agent | `agents/bug-analyzer.yaml`, `prompts/bug-analyzer/1.1.0.md` |
 | Embeddings | `runtime/gateway/embeddings.py`, `runtime/gateway/client.py` (`embeddings()`), `core/config.py` (EMBEDDING_*, DUPLICATE_SIMILARITY_THRESHOLD), `deploy/litellm/config.yaml` (`embedder` alias) |
 | Bugs | `modules/bugs/{matching,service}.py`, `models/domain.py` (`Report`, `BugCluster`, `BugReport`), migrations `0005_m3_bugs` + `0006_m3_bug_embedding_index`, `modules/runs/output.py` (default output sink), `modules/artifacts/service.py` (optional artifact name) |
 | Console | `apps/web/app/runs/[id]/report/page.tsx` (new), `apps/web/app/runs/[id]/page.tsx` (Report link) |

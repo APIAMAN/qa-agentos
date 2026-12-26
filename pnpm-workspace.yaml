@@ -1,3 +1,7 @@
 packages:
   - "apps/*"
   - "packages/*"
+# Next.js pins postcss 8.4.31, which has known vulnerabilities. Remove once Next.js ships a fixed version.
+# Keep in sync with "pnpm.overrides" in package.json: pnpm 9 reads that one, newer versions read this one.
+overrides:
+  next>postcss: ^8.5.28

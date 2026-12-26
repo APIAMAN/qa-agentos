@@ -65,6 +65,18 @@ def test_parser_matches_golden_signatures(case_id: str) -> None:
     jsonschema.validate(out, _tool_contract("log.parse").output_schema)
 
 
+def test_holdout_signatures_match_the_parser() -> None:
+    root = DATASET_DIR.parent / "holdout-v1"
+    doc = yaml.safe_load((root / "dataset.yaml").read_text(encoding="utf-8"))
+    assert doc["parser_version"] == PARSER_VERSION and len(doc["cases"]) == 8
+    for case in doc["cases"]:
+        out = parse_log_text((root / case["log"]).read_text(encoding="utf-8"))
+        assert [s["signature"] for s in out["signatures"]] == case["expected"]["signatures"], case["id"]
+        assert out["primary_signature"] == case["expected"]["primary_signature"]
+        assert out["error_count"] == case["expected"]["error_count"]
+        assert out["warnings"], case["id"]  # every holdout case turns on what a warning says
+
+
 def test_parser_is_deterministic_and_redacts() -> None:
     text = _log("09-auth-expired-token-accepted")
     first, second = parse_log_text(text), parse_log_text(text)
@@ -444,7 +456,7 @@ async def test_bug_analyzer_agent_end_to_end(pg_session: AsyncSession) -> None:
     assert len(seen) == 2
     assert all("SuperSecretPw1" not in body and "eyJhbGciOiJIUzI1NiJ9" not in body for body in seen)
     assert CASES[case_id]["expected"]["primary_signature"] in seen[1]
-    prompt = (REPO / "prompts" / "bug-analyzer" / "1.1.0.md").read_text(encoding="utf-8").splitlines()[0]
+    prompt = (REPO / "prompts" / "bug-analyzer" / "1.2.0.md").read_text(encoding="utf-8").splitlines()[0]
     assert prompt in seen[0]
 
 

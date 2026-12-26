@@ -1,0 +1,6 @@
+2026-11-21T12:44:10.100Z info: [web] rendering /products/884
+2026-11-21T12:44:10.140Z error: [web] widget render failed
+TypeError: Cannot read properties of null (reading 'rating')
+    at ReviewList (/srv/web/components/ReviewList.js:31:18)
+    at renderWidget (/srv/web/lib/widgets.js:57:12)
+2026-11-21T12:44:10.141Z warn: [web] page served without reviews section

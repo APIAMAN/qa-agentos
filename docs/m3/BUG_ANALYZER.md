@@ -22,7 +22,7 @@ POST /v1/runs/{id}/report:export    immutable JSON + HTML version (artifacts)
 ```
 
 Nothing here is a second runtime: the agent is YAML (`agents/bug-analyzer.yaml`,
-`prompts/bug-analyzer/1.1.0.md`), the tool is a registry entry (`tools.yaml`), and both run through
+`prompts/bug-analyzer/1.2.0.md`), the tool is a registry entry (`tools.yaml`), and both run through
 the existing dispatcher, gateway, approvals, retries, fencing and reaper.
 
 ## 2. `log.parse` (deterministic tool)
@@ -50,8 +50,8 @@ The artifact-capable implementation is injected with the new optional
 `evidence[{signature, detail}]`, `repro_steps`, `affected_component`, `confidence`. Allowed tools:
 `log.parse@1.0.0`. Parameters: `temperature 0`, `max_steps 4`, `max_repairs 2`,
 `output_sinks: [bug_store]`. The prompt carries the severity rubric and forbids citing signature ids
-that `log.parse` did not return. Prompt 1.1.0 rates errors with a fallback by what the user got: a
-fallback that worked is `medium`, one that failed too is `high`.
+that `log.parse` did not return. Prompt 1.2.0 decides severity by ordered rules: `critical`
+first, then whether a warning shows that the user still got a usable result (`medium`), then `high`.
 
 Permissions: `artifact:read` and `member`. Registry sync does not set
 `ToolDefinition.required_permission` (DB default `member`), so every tool-using agent must hold it

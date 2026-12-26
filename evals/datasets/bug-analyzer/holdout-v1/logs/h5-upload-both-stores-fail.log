@@ -1,0 +1,11 @@
+2026-11-24 09:30:00,010 INFO  [files] POST /api/uploads size=182044
+2026-11-24 09:30:05,020 ERROR [files] write to main store failed
+Traceback (most recent call last):
+  File "/app/files/upload.py", line 39, in save
+    store.put(key, data)
+  File "/app/files/storage.py", line 88, in put
+    raise StoreError("connection reset by peer")
+files.errors.StoreError: connection reset by peer
+2026-11-24 09:30:05,022 WARN  [files] trying backup store
+2026-11-24 09:30:10,030 ERROR [files] write to backup store failed; file not saved
+2026-11-24 09:30:10,033 ERROR [http] POST /api/uploads returned 500

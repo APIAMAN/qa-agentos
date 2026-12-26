@@ -1,0 +1,10 @@
+2026-11-20 07:10:02.120 ERROR [auth] session store read failed
+com.acme.auth.StoreUnavailableException: primary region did not respond
+	at com.acme.auth.SessionStore.read(SessionStore.java:64)
+	at com.acme.auth.LoginService.login(LoginService.java:120)
+2026-11-20 07:10:02.310  WARN [auth] session read from secondary region; login completed
+2026-11-20 07:10:09.415 ERROR [auth] session store read failed
+com.acme.auth.StoreUnavailableException: primary region did not respond
+	at com.acme.auth.SessionStore.read(SessionStore.java:64)
+	at com.acme.auth.LoginService.login(LoginService.java:120)
+2026-11-20 07:10:09.602  WARN [auth] session read from secondary region; login completed

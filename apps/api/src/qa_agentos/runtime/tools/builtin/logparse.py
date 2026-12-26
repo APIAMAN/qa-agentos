@@ -21,7 +21,7 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
 
 from qa_agentos.runtime.tools.errors import ToolInputInvalidError
 
-PARSER_VERSION = "1.1.0"
+PARSER_VERSION = "1.2.0"
 MAX_INPUT_BYTES = 2 * 1024 * 1024  # artifact input
 MAX_INLINE_CHARS = 64 * 1024  # inline ``text`` input
 MAX_SIGNATURES = 25
@@ -130,6 +130,8 @@ _JAVA_FRAME = re.compile(r"^\s+at\s+([\w$.<>]+\([^)]*\))")
 _NODE_FRAME = re.compile(r"^\s+at\s+(.+)$")
 _GO_PANIC = re.compile(r"^panic:\s*(.*)$")
 _GO_FRAME = re.compile(r"^([\w./-]+\.[\w$.*()]+)\(.*\)$")
+_GO_SOURCE = re.compile(r"^\s+\S+\.go:\d+")
+_GO_TRACE_LINE = re.compile(r"^(?:\s*$|\[signal |goroutine \d+ |created by |\s+panic: |\.\.\.\s*additional frames|exit status \d+)")
 
 
 def _parse_ts(line: str) -> Optional[str]:
@@ -164,6 +166,21 @@ def _level_of(line: str) -> Optional[str]:
 _PREFIX_NOISE = re.compile(
     r"^(?:\s+|UTC\b|[:|\-]+|\[[^\]]{0,60}\]|\d+#\d+:|\*\d+|[A-Za-z_][\w$]*(?:\.[\w$]+)+\s+-(?=\s))"
 )
+
+
+def _go_trace_end(lines: List[str], start: int) -> int:
+    """Index of the first line after ``start`` that is not part of the Go panic's stack trace.
+
+    Log lines that follow the trace (restarts, crash loops) must still be parsed on their own.
+    """
+    j = start
+    while j < len(lines):
+        line = lines[j]
+        calls_source = j + 1 < len(lines) and bool(_GO_SOURCE.match(lines[j + 1])) and not _LEVEL.search(line)
+        if not (_GO_TRACE_LINE.match(line) or _GO_SOURCE.match(line) or _GO_FRAME.match(line.strip()) or calls_source):
+            break
+        j += 1
+    return j
 
 
 def _strip_prefix(line: str) -> str:
@@ -395,7 +412,7 @@ def parse_log_text(text: str) -> Dict[str, Any]:
             bump("go")
             frames = []
             j = i + 1
-            while j < len(lines) and len(frames) < MAX_FRAMES and (j - i) < 60:
+            while j < len(lines) and len(frames) < MAX_FRAMES and (j - i) < 60 and not lines[j].startswith("panic:"):
                 fr = _GO_FRAME.match(lines[j].strip())
                 if fr and not lines[j].strip().startswith("goroutine"):
                     frames.append(fr.group(1))
@@ -411,7 +428,7 @@ def parse_log_text(text: str) -> Dict[str, Any]:
                 sample=line.strip(),
             )
             level_counts["error"] += 1
-            i = j
+            i = _go_trace_end(lines, i + 1)
             continue
 
         # JVM / Node exception header followed by "at ..." frames

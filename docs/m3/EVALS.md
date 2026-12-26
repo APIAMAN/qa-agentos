@@ -13,16 +13,17 @@ evals/
   run.py                           CLI entry point (qa_evals/runner.py)
   embeddings_benchmark.py          D1 benchmark / threshold calibration
   datasets/bug-analyzer/v1/        frozen: 14 cases, used by the 2026-12-02 evidence
-  datasets/bug-analyzer/v2/        current: the v1 cases plus 2
+  datasets/bug-analyzer/v2/        frozen: the v1 cases plus 2
+  datasets/bug-analyzer/v3/        current: the v2 cases, re-frozen for parser 1.2.0
   datasets/bug-analyzer/holdout-v1/  8 severity cases kept out of prompt work (not part of AC1)
-    logs/*.log                     synthetic, sanitized log bundles (01-14 are read from v1/logs)
+    logs/*.log                     synthetic, sanitized log bundles (v3 reads those of v1 and v2)
     dataset.yaml                   labels, frozen log.parse signatures, duplicate / distinct pairs
     reference_outputs.json         hand-written reference reports (harness self-test only)
   qa_evals/                        dataset, scoring, judge (DeepEval G-Eval), live runner
   tests/test_harness.py            gate mechanics (keyless)
 ```
 
-## 2. Golden dataset v2
+## 2. Golden dataset v3
 
 16 cases written for QA AgentOS (no customer data; the credentials, tokens and emails in fixtures
 are fake and exist to exercise redaction): Python, JVM, Node, Go, JSON-lines, PostgreSQL, nginx
@@ -34,7 +35,11 @@ v2 (2026-12-26) keeps every v1 case and label and adds 15 (the fallback works: `
 fallback fails too: `high`). It goes with parser 1.1.0, which returns warning messages, and prompt
 1.1.0: in the 2026-12-02 runs the model rated 05 and 14 too high, and the parser had dropped the
 warnings that show the fallback. With 16 cases AC1 needs 15 correct.
-Replay outputs recorded before v2 with `--dataset-version v1`.
+Replay older outputs with `--dataset-version v1` or `v2`.
+
+v3 (2026-12-26) has the same logs and severity / category labels. Parser 1.2.0 no longer drops errors logged
+after a Go panic, so 07 now has 3 errors: the crash loop and "charges are not being processed", the reason it
+is `critical`, had been hidden from the model.
 
 **Local run, 2026-12-26 (prompt 1.1.0, `qwen3:4b-instruct` on Ollama, CPU): AC1 FAIL.** 13 of 16 correct:
 14 and 15 were rated `high` although the reports mention the fallback, and 10 gave no output (Ollama ran
@@ -45,7 +50,7 @@ cannot show that it generalizes. The 8 holdout cases (4 `medium`, 3 `high`, 1 `c
 the prompt was final. Do not tune against them; once they have shaped a change, replace them.
 
 Severity and category are labeled by hand with the rubric in `prompts/bug-analyzer/1.2.0.md`.
-`expected.signatures` are the reviewed, frozen output of `log.parse` (parser 1.1.0); the backend
+`expected.signatures` are the reviewed, frozen output of `log.parse` (parser 1.2.0); the backend
 suite fails if the parser drifts from them (`test_parser_matches_golden_signatures`). Changing the
 parser's output requires bumping `PARSER_VERSION` and the dataset version.
 

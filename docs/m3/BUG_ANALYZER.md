@@ -32,10 +32,11 @@ Code: `runtime/tools/builtin/logparse.py` (pure) and `modules/bugs/tools.py` (ar
 | Aspect | Behaviour |
 |---|---|
 | Formats | Python tracebacks, JVM traces (`Caused by`), Node errors, Go panics, JSON lines, leveled text, HTTP access logs (5xx) |
-| Output | `signatures[]` (id, kind, exception_type, normalized message, level, count, first/last seen, top 5 frames, 3 samples), `warnings[]` (parser 1.1.0: normalized message, count, first/last seen; no signature id, context only), `primary_signature`, counts, `time_window`, `redactions`, `truncated`; schema in `tools.yaml` |
+| Output | `signatures[]` (id, kind, exception_type, normalized message, level, count, first/last seen, top 5 frames, 3 samples), `warnings[]` (since parser 1.1.0: normalized message, count, first/last seen; no signature id, context only), `primary_signature`, counts, `time_window`, `redactions`, `truncated`; schema in `tools.yaml` |
 | Signature | `sig_` + 16 hex of SHA-256(exception type, normalized message, top 3 frames). Ids, UUIDs, numbers, timestamps, line/column numbers are normalized away, so recurrences match |
 | Redaction | Private keys, JWTs, bearer/basic tokens, AWS/Stripe/GitHub/Slack/NVIDIA/Google/QA-AgentOS keys, URL passwords, `password=`/`token=`/`api_key:`/`cookie` values, emails, card-like numbers. Applied before parsing, so samples and messages are clean |
 | Limits | artifact ≤ 2 MiB parsed (MinIO range read; larger objects are never read whole), inline `text` ≤ 64 KiB, ≤ 25 signatures, ≤ 10 distinct warnings (most frequent first), lines clipped at 500 chars |
+| Go panics | The stack trace is one error; log lines after it (restarts, crash loops) are parsed on their own (parser 1.2.0; earlier versions dropped up to 60 of them) |
 | Isolation | `artifact_id` is resolved only inside the run's project; "not found" and "other project" give the same error |
 | Errors | Bad input → `TOOL_INPUT_INVALID` (not retried); storage errors are transient (retried by the dispatcher policy) |
 

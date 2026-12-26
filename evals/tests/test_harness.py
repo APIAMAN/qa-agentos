@@ -55,15 +55,20 @@ def test_reference_outputs_pass_every_deterministic_gate() -> None:
     assert report["meta"]["outputs_are_model_generated"] is False
 
 
-def test_v1_dataset_still_scores_outputs_recorded_against_it() -> None:
-    """v2 reuses the v1 cases unchanged, and the current parser still produces the v1 signatures."""
-    v1 = load_dataset(version="v1")
-    assert [(c.id, c.log_text, c.expected) for c in v1.cases] == [(c.id, c.log_text, c.expected) for c in DATASET.cases[: len(v1.cases)]]
-    reference = load_outputs(v1.root / "reference_outputs.json")
+@pytest.mark.parametrize("version", ["v1", "v2"])
+def test_older_datasets_still_score_outputs_recorded_against_them(version: str) -> None:
+    """Logs and scored labels never change between versions, so scores stay comparable."""
+
+    def scored(dataset: Any) -> List[Any]:
+        return [(c.id, c.log_text, *(c.expected[k] for k in ("severity", "category", "primary_signature"))) for c in dataset.cases]
+
+    old = load_dataset(version=version)
+    assert scored(old) == scored(DATASET)[: len(old.cases)]
+    reference = load_outputs(old.root / "reference_outputs.json")
     report = asyncio.run(
-        evaluate(mode="replay", dataset=v1, outputs=reference, thresholds=THRESHOLDS, embedder=HashingEmbedder(256), duplicate_threshold=0.80)
+        evaluate(mode="replay", dataset=old, outputs=reference, thresholds=THRESHOLDS, embedder=HashingEmbedder(256), duplicate_threshold=0.80)
     )
-    assert report["exit_code"] == EXIT_PASS and report["meta"]["dataset"] == "bug-analyzer/v1"
+    assert report["exit_code"] == EXIT_PASS and report["meta"]["dataset"] == f"bug-analyzer/{version}"
 
 
 def test_holdout_is_separate_from_ac1_and_scores() -> None:

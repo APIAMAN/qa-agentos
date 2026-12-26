@@ -40,7 +40,7 @@ class Dataset:
         return next(c for c in self.cases if c.id == case_id)
 
 
-def load_dataset(name: str = "bug-analyzer", version: str = "v2") -> Dataset:
+def load_dataset(name: str = "bug-analyzer", version: str = "v3") -> Dataset:
     root = DATASETS_DIR / name / version
     doc = yaml.safe_load((root / "dataset.yaml").read_text(encoding="utf-8"))
     return Dataset(

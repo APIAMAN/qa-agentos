@@ -3,7 +3,7 @@
 # replace them. Not part of AC1 (dataset v2).
 dataset: bug-analyzer
 version: holdout-v1
-parser_version: 1.1.0
+parser_version: 1.2.0
 provenance: Synthetic logs written for QA AgentOS; no customer data. Written after prompt 1.2.0 was final.
 labeling: Severity and category labeled by hand with the severity definitions in prompts/bug-analyzer/1.2.0.md.
 cases:

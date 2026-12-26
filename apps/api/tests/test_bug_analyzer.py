@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import pathlib
 import uuid
 from typing import Any, Dict, List, Tuple
 from unittest.mock import patch
@@ -36,7 +35,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from test_report_export import FakeStorage
 
 REPO = find_registry_root()
-DATASET_DIR = REPO / "evals" / "datasets" / "bug-analyzer" / "v2"
+DATASET_DIR = REPO / "evals" / "datasets" / "bug-analyzer" / "v3"
 DATASET = yaml.safe_load((DATASET_DIR / "dataset.yaml").read_text(encoding="utf-8"))
 CASES = {c["id"]: c for c in DATASET["cases"]}
 
@@ -158,6 +157,50 @@ def test_warning_messages_reach_the_summary() -> None:
     assert _warnings(_log("15-shipping-rates-fallback")) == [(2, "using standard flat rates; delivery options still offered")]
     assert _warnings(_log("16-search-fallback-fails")) == [(1, "falling back to replica index")]
     assert _warnings(_log("01-checkout-keyerror")) == [] and _warnings("") == []
+
+
+def _errors(text: str) -> List[Tuple[int, str]]:
+    return [(s["count"], s["message"]) for s in parse_log_text(text)["signatures"]]
+
+
+GO_PANIC = (
+    "panic: assignment to entry in nil map [recovered]\n"
+    "\tpanic: assignment to entry in nil map\n"
+    "\n"
+    "goroutine 7 [running]:\n"
+    "example.com/svc/cache.Set[...](0x0)\n"
+    "\t/build/cache.go:12 +0x1d\n"
+    "main.run()\n"
+    "\t/build/main.go:30 +0x44\n"
+    "created by main.main in goroutine 1\n"
+    "\t/build/main.go:18 +0x25\n"
+    "\n"
+    "goroutine 8 [select]:\n"
+    "main.poll()\n"
+    "\t/build/main.go:51 +0x9\n"
+    "exit status 2\n"
+)
+
+
+def test_errors_after_a_go_panic_are_kept() -> None:
+    """A Go stack trace must not swallow the log lines behind it: they show the impact (crash loop)."""
+    messages = [m for _, m in _errors(_log("07-payment-go-panic"))]
+    assert any("CrashLoopBackOff, charges are not being processed" in m for m in messages)
+
+    after = "2026-01-01T10:00:00Z ERROR disk full\n2026-01-01T10:00:01Z WARN retrying later\n"
+    out = parse_log_text(GO_PANIC + after)
+    assert _errors(GO_PANIC + after) == [(1, "assignment to entry in nil map [recovered]"), (1, "disk full")]
+    assert (out["error_count"], out["warning_count"]) == (2, 1)
+    assert out["signatures"][0]["top_frames"] == ["main.run", "main.poll"]
+
+
+def test_go_panic_edge_cases() -> None:
+    # The trace alone is one error, whatever its length; two panics are two errors.
+    assert _errors(GO_PANIC) == [(1, "assignment to entry in nil map [recovered]")]
+    assert _errors("panic: first\n\ngoroutine 1 [running]:\nmain.a()\n\t/a.go:1 +0x1\npanic: second\n") == [(1, "first"), (1, "second")]
+    # No trace at all, and a trace cut off by a log line.
+    assert _errors("panic: boom\nERROR disk full") == [(1, "boom"), (1, "disk full")]
+    assert _errors("panic: boom\ngoroutine 1 [running]:\nERROR disk full\nmain.a()\n\t/a.go:1 +0x1") == [(1, "boom"), (1, "disk full")]
 
 
 def test_warnings_are_grouped_redacted_and_capped() -> None:
@@ -490,4 +533,4 @@ def test_dataset_is_well_formed() -> None:
     assert len(severities) >= 10 and {"critical", "high", "medium", "low"} <= set(severities)
     for dup in DATASET["duplicates"]:
         assert dup["case"] in CASES and dup["of"] in CASES
-    assert pathlib.Path(DATASET_DIR / "logs").is_dir()
+    assert all((DATASET_DIR / c["log"]).is_file() for c in DATASET["cases"])

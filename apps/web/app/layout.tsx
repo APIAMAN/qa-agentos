@@ -1,11 +1,15 @@
 import "./globals.css";
 import type { Metadata } from "next";
+import localFont from "next/font/local";
 import { AuthProvider } from "@/components/auth/AuthContext";
+import { AuthGate } from "@/components/auth/AuthGate";
 import { DevToolbar } from "@/components/dev/DevToolbar";
 
+const inter = localFont({ src: "./fonts/InterVariable.woff2", variable: "--font-inter", weight: "100 900", display: "swap" });
+
 export const metadata: Metadata = {
-  title: "QA AgentOS - Console Shell",
-  description: "Enterprise Autonomous Testing Control Plane Console",
+  title: "QA AgentOS",
+  description: "AI-powered QA engineering platform",
 };
 
 export default function RootLayout({
@@ -14,11 +18,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className="min-h-screen bg-slate-950 text-slate-100 antialiased">
+    <html lang="en" className={inter.variable}>
+      <body>
         <AuthProvider>
           <DevToolbar />
-          {children}
+          <AuthGate>{children}</AuthGate>
         </AuthProvider>
       </body>
     </html>

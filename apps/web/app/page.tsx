@@ -1,222 +1,213 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  Activity,
-  ArrowRight,
-  Bot,
-  CheckCircle,
-  Database,
-  Key,
-  Layers,
-  Server,
-  ShieldCheck,
-  XCircle,
-} from "lucide-react";
-import { ConsoleShell } from "@/components/layout/ConsoleShell";
+import { Activity, CheckSquare, Play } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthContext";
+import { ConsoleShell } from "@/components/layout/ConsoleShell";
+import { RunsTable } from "@/components/runs/RunsTable";
+import { ApiContent } from "@/components/ui/ApiContent";
+import { ButtonLink } from "@/components/ui/Button";
+import { Card, CardHeader, PageHeader } from "@/components/ui/Card";
+import { RefreshButton, Stat } from "@/components/ui/Data";
+import { Alert, EmptyState, ErrorState, Skeleton } from "@/components/ui/Feedback";
+import { errorMessage, readJson } from "@/lib/api";
+import { formatCost, formatDateTime, formatNumber } from "@/lib/format";
+import { ACTIVE_STATUSES } from "@/lib/runs";
+import type { Approval, Page, Run } from "@/lib/types";
+import { useApi } from "@/lib/useApi";
 
-export default function ConsoleDashboard() {
-  const { token, isAuthenticated, login, logout, apiFetch } = useAuth();
-  const [email, setEmail] = useState("admin@qa-agentos.local");
-  const [password, setPassword] = useState("admin123456");
-  const [health, setHealth] = useState<any>(null);
+const STATUSES = [
+  { value: "queued", label: "Queued" },
+  { value: "preparing", label: "Preparing" },
+  { value: "running", label: "Running" },
+  { value: "waiting_for_approval", label: "Waiting for approval" },
+  { value: "succeeded", label: "Succeeded" },
+  { value: "failed", label: "Failed" },
+  { value: "cancelled", label: "Cancelled" },
+];
+const RECENT = 100; // the most runs the API returns at once
+
+type Counts = Record<string, number>;
+
+/** Exact counts for the whole project: every list answer carries the total for its filter. */
+function useRunCounts() {
+  const { apiFetch } = useAuth();
+  const [counts, setCounts] = useState<Counts | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [projects, setProjects] = useState<any[]>([]);
-  const [loadingLogin, setLoadingLogin] = useState(false);
 
-  useEffect(() => {
-    fetch("/health")
-      .then((res) => res.json())
-      .then((data) => setHealth(data))
-      .catch(() => setError("Backend API unreachable"));
-  }, []);
-
-  const fetchProjects = useCallback(async () => {
-    try {
-      const res = await apiFetch("/v1/projects");
-      if (res.ok) {
-        const data = await res.json();
-        setProjects(data);
+  const load = useCallback(
+    async (isCurrent: () => boolean = () => true) => {
+      try {
+        const entries = await Promise.all(
+          STATUSES.map(async ({ value }) => [value, (await readJson<Page<Run>>(await apiFetch(`/v1/runs?status=${value}&limit=1`))).total] as const)
+        );
+        if (!isCurrent()) return;
+        setCounts(Object.fromEntries(entries));
+        setError(null);
+      } catch (err) {
+        if (isCurrent()) setError(errorMessage(err));
       }
-    } catch (err) {
-      console.error(err);
-    }
-  }, [apiFetch]);
+    },
+    [apiFetch]
+  );
 
   useEffect(() => {
-    if (token) {
-      fetchProjects();
-    } else {
-      setProjects([]);
-    }
-  }, [token, fetchProjects]);
+    let current = true;
+    setCounts(null);
+    void load(() => current);
+    return () => {
+      current = false;
+    };
+  }, [load]);
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setLoadingLogin(true);
-    try {
-      await login(email, password);
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setLoadingLogin(false);
-    }
+  return { counts, error, reload: () => load() };
+}
+
+/** One colour, because only the lengths are compared; every bar carries its label and number. */
+function StatusBars({ counts }: { counts: Counts }) {
+  const max = Math.max(1, ...Object.values(counts));
+  return (
+    <ul className="space-y-1 p-3">
+      {STATUSES.map(({ value, label }) => (
+        <li key={value}>
+          <Link href={`/runs?status=${value}`} className="grid grid-cols-[9.5rem_1fr_3.5rem] items-center gap-3 rounded-md px-1 py-1.5 hover:bg-subtle">
+            <span className="text-sm">{label}</span>
+            <span aria-hidden="true" className="h-2">
+              {counts[value] > 0 && <span className="block h-2 rounded-r bg-accent" style={{ width: `max(${(counts[value] / max) * 100}%, 4px)` }} />}
+            </span>
+            <span className="text-right text-sm tabular-nums">{formatNumber(counts[value])}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export default function DashboardPage() {
+  const { selectedProject } = useAuth();
+  const counts = useRunCounts();
+  const recent = useApi<Page<Run>>(`/v1/runs?limit=${RECENT}`);
+  const approvals = useApi<Page<Approval>>("/v1/approvals?status=pending&limit=5");
+
+  const sum = (statuses: readonly string[]) => (counts.counts ? statuses.reduce((n, s) => n + (counts.counts?.[s] ?? 0), 0) : null);
+  const finished = sum(["succeeded", "failed"]);
+  const succeeded = sum(["succeeded"]);
+  const recentRuns = recent.data?.items ?? [];
+  const recentLabel = recent.data ? (recent.data.total > recentRuns.length ? `Newest ${formatNumber(recentRuns.length)} runs` : "All runs") : undefined;
+  const value = (n: number | null, failed: string | null) => (n !== null ? formatNumber(n) : failed ? "—" : <Skeleton className="h-7 w-16" />);
+
+  const reload = () => {
+    void counts.reload();
+    void recent.reload();
+    void approvals.reload();
   };
 
   return (
     <ConsoleShell>
-      <div className="space-y-8">
-        {/* Banner Section */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-800">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-100">
-              System Dashboard & Diagnostics
-            </h1>
-            <p className="text-xs text-slate-400 mt-1">
-              Verify platform baseline connectivity, authentication tokens, and explore registered agents.
-            </p>
-          </div>
-          <Link
-            href="/agents"
-            className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold shadow-sm transition-colors"
-          >
-            <Bot className="h-4 w-4" />
-            Explore Agent Catalog
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
-        </div>
+      <PageHeader
+        title="Dashboard"
+        description={selectedProject ? `Activity in ${selectedProject.name}` : undefined}
+        actions={
+          <>
+            <RefreshButton onClick={reload} loading={recent.loading} />
+            <ButtonLink href="/runs/new" variant="primary">
+              <Play aria-hidden="true" className="h-4 w-4" />
+              New run
+            </ButtonLink>
+          </>
+        }
+      />
 
-        {/* Grid Status Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="p-5 bg-slate-900/60 border border-slate-800 rounded-xl">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-medium text-slate-400">Backend API</span>
-              <Server className="h-4 w-4 text-indigo-400" />
-            </div>
-            <div className="flex items-center space-x-2">
-              {health?.status === "healthy" ? (
-                <>
-                  <CheckCircle className="h-5 w-5 text-emerald-400" />
-                  <span className="text-sm font-semibold text-emerald-400">Healthy</span>
-                </>
-              ) : (
-                <>
-                  <XCircle className="h-5 w-5 text-amber-400" />
-                  <span className="text-sm font-semibold text-amber-400">Checking...</span>
-                </>
-              )}
-            </div>
-          </div>
+      {counts.error && counts.counts && <Alert tone="warning">The run counts may be out of date. {counts.error}</Alert>}
 
-          <div className="p-5 bg-slate-900/60 border border-slate-800 rounded-xl">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-medium text-slate-400">Authentication</span>
-              <ShieldCheck className="h-4 w-4 text-emerald-400" />
-            </div>
-            <div className="text-sm font-semibold text-slate-200">
-              {isAuthenticated ? "Authenticated (RS256)" : "Unauthenticated"}
-            </div>
-          </div>
-
-          <div className="p-5 bg-slate-900/60 border border-slate-800 rounded-xl">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-medium text-slate-400">Database Schema</span>
-              <Database className="h-4 w-4 text-cyan-400" />
-            </div>
-            <div className="text-sm font-semibold text-slate-200">
-              11 Baseline Tables Ready
-            </div>
-          </div>
-        </div>
-
-        {/* Main Content Area */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          {/* Login Card */}
-          <div className="p-6 bg-slate-900 border border-slate-800 rounded-xl">
-            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
-              <Key className="h-5 w-5 text-indigo-400" />
-              API Authentication
-            </h2>
-            {isAuthenticated ? (
-              <div className="space-y-4">
-                <div className="p-3 bg-emerald-950/40 border border-emerald-800 rounded-lg text-xs font-mono text-emerald-300 break-all">
-                  Token: {token?.substring(0, 45)}...
-                </div>
-                <div className="flex items-center gap-3">
-                  <button
-                    onClick={logout}
-                    className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-xs font-medium rounded-lg text-slate-300 transition-colors"
-                  >
-                    Sign Out
-                  </button>
-                  <Link
-                    href="/agents"
-                    className="px-4 py-2 bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-300 text-xs font-medium rounded-lg border border-indigo-500/30 transition-colors"
-                  >
-                    Go to Agent Catalog
-                  </Link>
-                </div>
-              </div>
-            ) : (
-              <form onSubmit={handleLogin} className="space-y-4">
-                <div>
-                  <label className="block text-xs text-slate-400 mb-1">Email</label>
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-slate-400 mb-1">Password</label>
-                  <input
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500"
-                  />
-                </div>
-                {error && <p className="text-xs text-rose-400">{error}</p>}
-                <button
-                  type="submit"
-                  disabled={loadingLogin}
-                  className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium rounded-lg transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
-                >
-                  {loadingLogin ? "Authenticating..." : "Authenticate"} <ArrowRight className="h-4 w-4" />
-                </button>
-              </form>
-            )}
-          </div>
-
-          {/* Projects View */}
-          <div className="p-6 bg-slate-900 border border-slate-800 rounded-xl">
-            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
-              <Layers className="h-5 w-5 text-indigo-400" />
-              Seeded Projects
-            </h2>
-            {isAuthenticated ? (
-              <div className="space-y-3">
-                {projects.length > 0 ? (
-                  projects.map((p) => (
-                    <div key={p.id} className="p-3 bg-slate-950 border border-slate-800 rounded-lg">
-                      <p className="text-sm font-medium text-slate-200">{p.name}</p>
-                      <p className="text-xs text-slate-400 font-mono">slug: {p.slug}</p>
-                    </div>
-                  ))
-                ) : (
-                  <p className="text-xs text-slate-400">Loading projects...</p>
-                )}
-              </div>
-            ) : (
-              <p className="text-xs text-slate-400">Authenticate to view backend projects list.</p>
-            )}
-          </div>
-        </div>
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+        <Stat label="Total runs" value={value(sum(STATUSES.map((s) => s.value)), counts.error)} />
+        <Stat label="In progress" value={value(sum(ACTIVE_STATUSES), counts.error)} />
+        <Stat
+          label="Success rate"
+          value={finished === null ? value(null, counts.error) : finished === 0 ? "—" : `${Math.round(((succeeded ?? 0) / finished) * 100)}%`}
+          hint={finished === null ? undefined : finished === 0 ? "No finished runs yet" : `${formatNumber(succeeded)} of ${formatNumber(finished)} finished runs`}
+        />
+        <Stat label="Tokens" value={value(recent.data && recentRuns.reduce((n, r) => n + r.tokens_input + r.tokens_output, 0), recent.error)} hint={recentLabel} />
+        <Stat label="Cost" value={recent.data ? formatCost(recentRuns.reduce((n, r) => n + r.cost_usd, 0)) : value(null, recent.error)} hint={recentLabel} />
       </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader title="Runs by status" />
+          {counts.counts ? (
+            <StatusBars counts={counts.counts} />
+          ) : counts.error ? (
+            <ErrorState title="Counts could not be loaded" description={counts.error} onRetry={counts.reload} />
+          ) : (
+            <div className="p-4">
+              <Skeleton className="h-52" />
+            </div>
+          )}
+        </Card>
+
+        <Card>
+          <CardHeader
+            title="Waiting for you"
+            description={approvals.data && approvals.data.total > 0 ? `${formatNumber(approvals.data.total)} pending ${approvals.data.total === 1 ? "approval" : "approvals"}` : undefined}
+            actions={
+              <ButtonLink size="sm" href="/approvals">
+                View approvals
+              </ButtonLink>
+            }
+          />
+          <ApiContent state={approvals} errorTitle="Approvals could not be loaded" rows={3}>
+            {({ items }) =>
+              items.length === 0 ? (
+                <EmptyState icon={<CheckSquare className="h-8 w-8" />} title="Nothing to approve" description="Runs that need a decision appear here." />
+              ) : (
+                <ul className="divide-y divide-line">
+                  {items.map((a) => (
+                    <li key={a.id} className="px-4 py-3">
+                      <Link href={`/runs/${a.run_id}`} className="line-clamp-2 break-words font-medium hover:text-accent-hover hover:underline">
+                        {a.prompt_text}
+                      </Link>
+                      <p className="break-words text-sm text-ink-secondary">
+                        {a.action_type}, requested {formatDateTime(a.created_at)}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )
+            }
+          </ApiContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader
+          title="Recent runs"
+          actions={
+            <ButtonLink size="sm" href="/runs">
+              View all runs
+            </ButtonLink>
+          }
+        />
+        <ApiContent state={recent} errorTitle="Runs could not be loaded">
+          {({ items }) =>
+            items.length === 0 ? (
+              <EmptyState
+                icon={<Activity className="h-8 w-8" />}
+                title="No runs yet"
+                description="Start a run to see activity here."
+                action={
+                  <ButtonLink href="/runs/new" variant="primary">
+                    New run
+                  </ButtonLink>
+                }
+              />
+            ) : (
+              <RunsTable runs={items.slice(0, 8)} label="Recent runs" />
+            )
+          }
+        </ApiContent>
+      </Card>
     </ConsoleShell>
   );
 }

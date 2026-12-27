@@ -17,5 +17,3 @@ services:
     build:
       context: ..
       dockerfile: apps/web/Dockerfile
-    environment:
-      NEXT_PUBLIC_API_URL: http://localhost:8000

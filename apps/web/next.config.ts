@@ -20,18 +20,6 @@ const nextConfig: NextConfig = {
     };
     return config;
   },
-  async rewrites() {
-    return [
-      {
-        source: "/health",
-        destination: `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}/health`,
-      },
-      {
-        source: "/v1/:path*",
-        destination: `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}/v1/:path*`,
-      },
-    ];
-  },
 };
 
 export default nextConfig;

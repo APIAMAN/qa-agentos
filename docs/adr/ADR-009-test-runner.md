@@ -24,8 +24,9 @@ folder. A job ends itself at its time limit and keeps the finished cases; if it 
 
 **What a job cannot do.** The container runs as `nobody` with a read-only filesystem, no capabilities and limits on
 memory, CPU and processes. Jobs run as the same user as the service, so the service makes its memory and environment
-unreadable. For the same reason the container has no `init` process, which would show the token. When memory runs out, the
-kernel ends a job first, not the service.
+unreadable. For the same reason the container has no `init` process, which would show the token. Each job
+process has its own memory limit, and all of them together fit into the container, so a job that needs too much fails
+alone. If the container runs out of memory all the same, the kernel ends jobs before the service.
 
 **Started or not.** `EngineNotStartedError` means that the tests have certainly not started: no connection, no free
 place, or a refused request. The run is then retried even if the tests change data. After that point, a lost connection

@@ -35,6 +35,8 @@ from qa_agentos.execution_contracts import (
     TargetPolicy,
     TestPlan,
 )
+from qa_agentos.execution_contracts.request import MAX_ARTIFACT_BYTES
+from qa_agentos.runner.isolation import JOB_MEMORY_BYTES
 from qa_agentos.runner.protocol import EXECUTIONS_PATH, PASS_HEADER
 from qa_agentos.runtime.events import utc_now
 from qa_agentos.runtime.testruns import EngineNotStartedError
@@ -67,6 +69,9 @@ async def run(request, client, report):
             try: open(path, "rb").read(1); seen[path] = "readable"
             except OSError as e: seen[path] = type(e).__name__
         tell([dict(os.environ), list(seen.values())])
+    if what == "eat_memory":
+        kept = []
+        while len(kept) < 100: kept.append(bytearray(b"x") * 10_000_000)
     if what == "print": print("noise"); sys.stdout.flush(); os.write(1, b"noise")
     if what == "crash": raise RuntimeError(request.credentials[0].values["token"].get_secret_value())
     if what == "block":
@@ -296,6 +301,28 @@ async def test_crashed_job_shows_only_the_type_of_its_error(tmp_path):
             await r.client().execute(hostile(tmp_path, "crash"))
         assert "RuntimeError" in r.shown() and "MARKED" not in r.shown()
         assert (await r.client().execute(hostile(tmp_path, "print"))).status is ExecutionStatus.COMPLETED
+
+
+async def test_job_has_its_own_memory_limit(tmp_path):
+    async with runner(tmp_path, hostile=True) as r:
+        with pytest.raises(RunnerLostError, match="JOB_CRASHED"):
+            await r.client().execute(hostile(tmp_path, "eat_memory"))
+        assert "job failed: MemoryError" in r.shown()
+
+
+async def test_largest_allowed_response_fits_into_a_job(tmp_path):
+    size = MAX_ARTIFACT_BYTES
+    async with running(b"HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n" % size + b"x" * size) as s, runner(tmp_path, s) as r:
+        origin = f"http://shop.example.com:{s.port}"
+        job = cases(case("c", origin), origin=origin, limits={"max_response_bytes": size})
+        assert (await r.client().execute(job)).cases[0].status is CaseStatus.PASSED
+
+
+def test_all_jobs_together_fit_into_the_container():
+    found = yaml.safe_load((ROOT / "deploy/docker-compose.yml").read_text())["services"]["http-runner"]
+    assert (found["environment"]["RUNNER_MAX_JOBS"], found["mem_limit"]) == ("${RUNNER_MAX_JOBS:-4}", "1g")
+    assert ":size=64m," in found["tmpfs"][0]
+    assert 4 * JOB_MEMORY_BYTES + 64 * 1024**2 <= 0.85 * 1024**3
 
 
 async def test_job_cannot_read_the_runner_token(tmp_path):

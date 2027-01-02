@@ -271,10 +271,11 @@ services:
     networks: [runners]
     read_only: true
     tmpfs:
-      - /work:size=256m,mode=0700,uid=65534,gid=65534,noexec,nosuid,nodev
+      - /work:size=64m,mode=0700,uid=65534,gid=65534,noexec,nosuid,nodev
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    mem_limit: 768m
+    # Each job may use 192 MB (runner/isolation.py). Raise this together with RUNNER_MAX_JOBS.
+    mem_limit: 1g
     cpus: 2
     pids_limit: 128
 

@@ -8,6 +8,10 @@ import resource
 import signal
 from typing import Set
 
+#: Memory of one job process. All jobs, /work and the service together must fit into the container's limit
+#: (deploy/docker-compose.yml), so that a job which needs more fails alone.
+JOB_MEMORY_BYTES = 192 * 1024 * 1024
+
 _PR_SET_PDEATHSIG = 1
 _PR_SET_DUMPABLE = 4
 _PR_SET_CHILD_SUBREAPER = 36
@@ -45,8 +49,10 @@ def children() -> Set[int]:
 
 
 def confine_job() -> None:
-    """For a job process: die with the runner service, and be the first to go if memory runs out."""
+    """For a job process: die with the runner service, use limited memory, and be the first to go if the
+    container's memory runs out all the same."""
     _prctl(_PR_SET_PDEATHSIG, signal.SIGKILL)
     with open("/proc/self/oom_score_adj", "w") as file:
         file.write("800")
+    resource.setrlimit(resource.RLIMIT_DATA, (JOB_MEMORY_BYTES, JOB_MEMORY_BYTES))
     hide_memory()

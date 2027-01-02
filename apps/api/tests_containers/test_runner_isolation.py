@@ -163,7 +163,7 @@ def test_runner_container_is_locked_down(client):
     script = "import os, subprocess\nopen('/work/x', 'w').write('#!/bin/sh')\nos.chmod('/work/x', 0o755)\ntry: subprocess.run(['/work/x'])\nexcept OSError as e: print(e.strerror)\nos.remove('/work/x')"
     assert inside(script) == "Permission denied"
     host = json.loads(docker("inspect", "-f", "{{json .HostConfig}}", RUNNER))
-    assert host["Memory"] == 768 * 1024 * 1024 and host["PidsLimit"] == 128 and host["NanoCpus"] == 2_000_000_000
+    assert host["Memory"] == 1024 * 1024 * 1024 and host["PidsLimit"] == 128 and host["NanoCpus"] == 2_000_000_000
     assert not host["PortBindings"] and not host["Privileged"]
 
 
@@ -177,13 +177,18 @@ async def test_cancelled_job_is_gone_within_seconds(client):
         assert time.monotonic() - started < 7, leftovers()  # plus at most 3 s until the worker notices
 
 
-async def test_job_that_takes_all_memory_does_not_take_the_runner_down(client):
+async def test_job_that_needs_too_much_memory_fails_alone(client):
     before = docker("inspect", "-f", "{{.State.StartedAt}} {{.RestartCount}}", RUNNER)
     other = asyncio.create_task(client.execute(request({"do": "hang"})))
     await wait_for_job()
-    with pytest.raises(RunnerLostError, match="JOB_CRASHED"):
-        await client.execute(request({"do": "eat_memory"}))
-    assert not other.done()
+    adjust = "import os; print(sorted(open(f'/proc/{p}/oom_score_adj').read().strip() for p in os.listdir('/proc') if p.isdigit() and int(p) != os.getpid()))"
+    assert inside(adjust) == "['0', '800', '800', '800']"  # the service, the job and its two processes
+    for _ in range(3):
+        ends = await asyncio.gather(*(client.execute(request({"do": "eat_memory"})) for _ in range(3)), return_exceptions=True)
+        assert [str(end) for end in ends] == ["The job ended without a result (JOB_CRASHED)."] * 3
+        assert not other.done(), "a job took another one down"
+    events = inside("print(open('/sys/fs/cgroup/memory.events').read())").splitlines()
+    assert "oom_kill 0" in events, "the jobs reached the container's limit"
     other.cancel()
     await asyncio.gather(other, return_exceptions=True)
     assert (await client.execute(request(get("http://shop/")))).status is ExecutionStatus.COMPLETED

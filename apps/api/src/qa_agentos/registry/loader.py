@@ -7,6 +7,8 @@ from typing import Any, Dict, List, Optional
 import jsonschema
 import yaml
 
+from qa_agentos.core.agent_kinds import AGENT_KINDS, GENERIC_REACT
+
 
 class RegistryError(Exception):
     """Base exception for registry operations."""
@@ -245,6 +247,10 @@ def load_agents_catalog(root_path: Path, available_tools: List[ToolRegistryItem]
         if status not in ("draft", "active", "deprecated"):
             raise RegistryValidationError(f"Agent '{slug}' has invalid status '{status}'")
 
+        kind = str(data.get("kind") or GENERIC_REACT)
+        if kind not in AGENT_KINDS:
+            raise RegistryValidationError(f"Agent '{slug}' has unknown kind '{kind}'; expected one of {sorted(AGENT_KINDS)}")
+
         # Resolve prompt content and exact SHA-256 hash
         prompt_file_rel = data.get("prompt_file")
         if prompt_file_rel:
@@ -285,7 +291,7 @@ def load_agents_catalog(root_path: Path, available_tools: List[ToolRegistryItem]
                 slug=slug,
                 name=str(data.get("name") or slug),
                 description=str(data.get("description") or ""),
-                kind=str(data.get("kind") or "generic_react"),
+                kind=kind,
                 version=version,
                 status=status,
                 prompt_file=prompt_file_rel,

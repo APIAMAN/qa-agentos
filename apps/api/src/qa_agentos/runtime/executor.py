@@ -18,7 +18,7 @@ import asyncio
 import uuid
 from contextlib import aclosing
 from dataclasses import dataclass
-from typing import Any, AsyncGenerator, Awaitable, Callable, Dict, Optional, Sequence, cast
+from typing import Any, AsyncGenerator, Awaitable, Callable, Dict, Mapping, Optional, Sequence, cast
 
 import jsonschema
 from langchain_core.runnables import RunnableConfig
@@ -28,6 +28,8 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from structlog import get_logger
 
+from qa_agentos.core.agent_kinds import AGENT_KINDS, TEST_RUN_KINDS, kind_of_run, needs_model
+from qa_agentos.core.config import settings
 from qa_agentos.core.tracing import Tracer, get_tracer
 from qa_agentos.models.domain import (
     AgentDefinition,
@@ -50,6 +52,8 @@ from qa_agentos.runtime.gateway.resolution import ModelResolver, ResolvedModel
 from qa_agentos.runtime.graph.builder import build_generic_react_graph
 from qa_agentos.runtime.graph.checkpointer import fenced_checkpointer
 from qa_agentos.runtime.graph.state import AgentState
+from qa_agentos.runtime.guard import RunGuard, RunStoppedError
+from qa_agentos.runtime.testruns import ENGINE_BY_KIND, TestEngine, TestRunContext, build_test_run_graph
 from qa_agentos.runtime.tools.dispatcher import ToolCallable, ToolDispatcher
 from qa_agentos.runtime.tools.errors import ToolInterruptedError
 
@@ -114,6 +118,8 @@ class RunExecutor:
         output_sink: Optional[OutputSink] = None,
         output_transform: Optional[OutputTransform] = None,
         tool_implementations: Optional[Dict[str, ToolCallable]] = None,
+        test_engines: Optional[Mapping[str, TestEngine]] = None,
+        check_interval: Optional[float] = None,
     ) -> None:
         self.session = session
         self.litellm_client = litellm_client
@@ -125,6 +131,12 @@ class RunExecutor:
         self.output_transform = output_transform
         #: Extra/overriding tool implementations (e.g. storage-aware ones injected by the worker).
         self.tool_implementations = tool_implementations
+        #: Test engines by agent kind. A process without one fails that kind of run clearly.
+        self.test_engines = dict(test_engines or {})
+        for kind, engine in self.test_engines.items():
+            if ENGINE_BY_KIND.get(kind) is not engine.engine:
+                raise ValueError(f"The {engine.engine} engine cannot run agents of kind '{kind}'")
+        self.check_interval = check_interval or settings.RUN_CHECK_INTERVAL_SECONDS
 
     def _superseded(self, run: Run) -> RunExecutionResult:
         logger.warning(
@@ -213,6 +225,18 @@ class RunExecutor:
         if (run.attempt or 1) > self.assigned_attempt:
             return self._superseded(run)
 
+        kind = kind_of_run(run.resolved_agent)
+        if kind not in AGENT_KINDS:
+            return await self._fail(
+                state_mgr, run, "UNKNOWN_AGENT_KIND", f"This worker does not know agents of kind '{kind}'."
+            )
+        test_engine = self.test_engines.get(kind)
+        if kind in TEST_RUN_KINDS and test_engine is None:
+            return await self._fail(
+                state_mgr, run, "TEST_ENGINE_UNAVAILABLE", f"This worker has no test engine for agents of kind '{kind}'."
+            )
+        model_needed = needs_model(kind, run.input_payload)
+
         is_resuming = run.status == "running"
         resolved_model: Optional[ResolvedModel] = None
         if run.status in ("queued", "preparing"):
@@ -230,7 +254,9 @@ class RunExecutor:
                 )
 
             # Resolve model
-            if run.resolved_models and "planner" in run.resolved_models:
+            if not model_needed:
+                pass
+            elif run.resolved_models and "planner" in run.resolved_models:
                 resolved_model = ResolvedModel.from_snapshot(run.resolved_models["planner"], "planner")
             elif self.model_resolver:
                 reqs = agent_version.model_requirements or {}
@@ -238,7 +264,7 @@ class RunExecutor:
                 run.resolved_models = {"planner": resolved_model.snapshot()}
                 run.resolved_agent = {
                     "slug": agent_slug,
-                    "kind": (run.resolved_agent or {}).get("kind") or (agent_def.agent_type if agent_def else None),
+                    "kind": kind,
                     "version": agent_version.version,
                     "prompt_hash": agent_version.prompt_hash,
                 }
@@ -256,7 +282,9 @@ class RunExecutor:
             await commit_and_publish(self.session)
         else:
             # Resuming run: load the pinned model from the run row
-            if run.resolved_models and "planner" in run.resolved_models:
+            if not model_needed:
+                pass
+            elif run.resolved_models and "planner" in run.resolved_models:
                 resolved_model = ResolvedModel.from_snapshot(run.resolved_models["planner"], "planner")
             else:
                 reqs = agent_version.model_requirements or {}
@@ -402,10 +430,12 @@ class RunExecutor:
         dispatcher = ToolDispatcher(
             self.session, custom_implementations=self.tool_implementations, commit_on_record=True
         )
-        compiled_graph = build_generic_react_graph(
+        build_graph = build_generic_react_graph if test_engine is None else build_test_run_graph
+        compiled_graph = build_graph(
             checkpointer=self._fenced(self.checkpointer, run),
             interrupt_after=interrupt_after,
         )
+        guard = RunGuard(self._separate_engine(), run.id, self.assigned_attempt, self.check_interval)
 
         configurable: Dict[str, Any] = {
             "thread_id": str(run.id),
@@ -417,7 +447,17 @@ class RunExecutor:
             "assigned_attempt": self.assigned_attempt,
             "tracer": self.tracer,
             "trace_id": run.langfuse_trace_id,
+            "guard": guard,
         }
+        if test_engine is not None:
+            configurable["test_run"] = TestRunContext(
+                session=self.session,
+                run=run,
+                engine=test_engine,
+                attempt=self.assigned_attempt,
+                guard=guard,
+                can_pause=self.checkpointer is not None,
+            )
         runnable_config = RunnableConfig(
             configurable=configurable,
             recursion_limit=graph_recursion_limit(agent_version.parameters),
@@ -471,7 +511,13 @@ class RunExecutor:
                 # could lose the last checkpoint, and the resumed run would repeat finished work.
                 stream = cast(
                     "AsyncGenerator[Dict[str, Any], None]",
-                    compiled_graph.astream(graph_input, config=runnable_config, stream_mode="values"),
+                    compiled_graph.astream(
+                        graph_input,
+                        config=runnable_config,
+                        stream_mode="values",
+                        # Tests must not start before the checkpoint that led to them is stored.
+                        durability="sync" if test_engine is not None and self.checkpointer is not None else None,
+                    ),
                 )
                 async with aclosing(stream):
                     async for state_snapshot in stream:
@@ -505,6 +551,10 @@ class RunExecutor:
             # Raised by the checkpoint fence: a newer attempt claimed the run mid-superstep.
             await self._rollback(run)
             return self._superseded(run)
+        except RunStoppedError:
+            logger.info("Run ended while work was in progress; the work was stopped", run_id=str(run.id))
+            await self._rollback(run)
+            return RunExecutionResult(run_id=run.id, status=run.status)
         except ToolInterruptedError as exc:
             await self._rollback(run)
             return await self._fail(state_mgr, run, exc.code, exc.message)
@@ -665,6 +715,11 @@ class RunExecutor:
             await self._rollback(run)
             return self._superseded(run)
 
+    def _separate_engine(self) -> Optional[AsyncEngine]:
+        """Engine for work next to ``self.session``. Only PostgreSQL: SQLite tests share one connection."""
+        bind = self.session.bind
+        return bind if isinstance(bind, AsyncEngine) and bind.dialect.name == "postgresql" else None
+
     def _fenced(
         self, checkpointer: Optional[BaseCheckpointSaver[Any]], run: Run
     ) -> Optional[BaseCheckpointSaver[Any]]:
@@ -673,10 +728,9 @@ class RunExecutor:
         Uses a separate pooled connection, not ``self.session``: LangGraph persists checkpoints
         in the background, concurrently with node code that uses the session.
         """
-        bind = self.session.bind
-        if checkpointer is None or not isinstance(bind, AsyncEngine) or bind.dialect.name != "postgresql":
+        engine = self._separate_engine()
+        if checkpointer is None or engine is None:
             return checkpointer
-        engine: AsyncEngine = bind
         run_id = run.id
         assigned = self.assigned_attempt
 

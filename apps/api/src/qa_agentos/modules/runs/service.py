@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import jsonschema
 from fastapi import status
+from qa_agentos.core.agent_kinds import kind_of_run, needs_model
 from qa_agentos.core.config import settings
 from qa_agentos.core.errors import APIError, NotFoundError
 from qa_agentos.models.domain import (
@@ -152,7 +153,11 @@ class RunsService:
         # 4. Resolve models
         resolver = ModelResolver.from_settings(settings)
         try:
-            resolved_models = await resolver.resolve_all(db, version.model_requirements)
+            resolved_models = (
+                await resolver.resolve_all(db, version.model_requirements)
+                if needs_model(agent.agent_type, payload.input)
+                else {}
+            )
         except NoModelForCapabilityError as exc:
             raise APIError(
                 status_code=422,
@@ -395,7 +400,11 @@ class RunsService:
                 raise NotFoundError(message="Agent version not found")
             resolver = ModelResolver.from_settings(settings)
             try:
-                resolved_models = await resolver.resolve_all(db, version.model_requirements)
+                resolved_models = (
+                    await resolver.resolve_all(db, version.model_requirements)
+                    if needs_model(kind_of_run(original_run.resolved_agent), original_run.input_payload)
+                    else {}
+                )
             except NoModelForCapabilityError as exc:
                 raise APIError(
                     status_code=422,

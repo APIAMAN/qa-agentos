@@ -16,6 +16,9 @@ implemented by the `waiting_for_approval` run status plus a durable resume inten
 `interrupt()`. Recovery, fencing and ordering semantics are documented in
 [docs/m3/M3_RELIABILITY.md](../m3/M3_RELIABILITY.md).
 
+The test-run graph ([ADR-006](ADR-006-test-run-graph.md)) does use `interrupt()` for its approval gate, on
+top of the same run status and resume intent.
+
 ## Consequences
 - **Pros:** Native support for graphs, deterministic transitions, built-in checkpointing to Postgres, robust human approval pauses.
 - **Cons:** Learning curve for complex graphs (mitigated by standardizing on a `generic_react` graph structure).

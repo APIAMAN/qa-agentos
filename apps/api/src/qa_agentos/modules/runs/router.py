@@ -174,7 +174,7 @@ async def stream_run_events(
 ) -> StreamingResponse:
     """Stream live run and step lifecycle events via Server-Sent Events (SSE)."""
     from qa_agentos.core.errors import UnauthorizedError
-    from qa_agentos.modules.auth.service import get_current_identity
+    from qa_agentos.modules.auth.service import ensure_scope, get_current_identity
     from qa_agentos.runtime.events import TERMINAL_STATUSES, utc_now
     from qa_agentos.runtime.pubsub import RunEventPayload, consume_stream_ticket, subscribe_run_events
 
@@ -193,6 +193,7 @@ async def stream_run_events(
             bearer_token = authorization.split("Bearer ", 1)[1].strip()
 
         identity = await get_current_identity(bearer_token=bearer_token, x_api_key=x_api_key, db=db)
+        ensure_scope(identity, "runs:read")
         project_id = await resolve_project_id(db, identity, x_project_id)
 
     run = await RunsService.get_run(db=db, run_id=run_id, project_id=project_id)

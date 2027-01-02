@@ -46,7 +46,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: ${POSTGRES_DB:-qa_agentos}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./postgres/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
@@ -61,7 +61,7 @@ services:
     container_name: qa_agentos_redis
     restart: always
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -79,8 +79,8 @@ services:
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
     command: server /data --console-address ":9001"
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
     volumes:
       - minio_data:/data
     healthcheck:
@@ -148,15 +148,15 @@ services:
       - hatchet_keys:/hatchet/keys
       - hatchet_config:/hatchet/config
     ports:
-      - "7077:7077"
-      - "8080:8080"
+      - "127.0.0.1:7077:7077"
+      - "127.0.0.1:8080:8080"
 
   litellm:
     image: ghcr.io/berriai/litellm:main-v1.52.0
     container_name: qa_agentos_litellm
     restart: always
     ports:
-      - "4000:4000"
+      - "127.0.0.1:4000:4000"
     volumes:
       - ./litellm/config.yaml:/app/config.yaml
     environment:
@@ -228,6 +228,26 @@ services:
     environment:
       API_INTERNAL_URL: http://api:8000 # read by the web server at runtime (apps/web/lib/proxy.ts)
 
+  # The only way out for test runners. Start it with: docker compose --profile runners up -d
+  # It is not on the default network, so it cannot reach the services above by name.
+  egress-proxy:
+    profiles: ["runners"]
+    build:
+      context: ..
+      dockerfile: deploy/egress-proxy/Dockerfile
+    restart: unless-stopped
+    init: true
+    environment:
+      EGRESS_PROXY_KEY: ${EGRESS_PROXY_KEY:-}
+      ALLOW_PRIVATE_TARGETS: ${ALLOW_PRIVATE_TARGETS:-false}
+    networks: [runners, egress]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    cpus: 1
+    pids_limit: 64
+
   caddy:
     image: caddy:2-alpine
     container_name: qa_agentos_caddy
@@ -242,6 +262,12 @@ services:
     depends_on:
       - api
       - frontend
+
+networks:
+  # Test runners live here. "internal" means no route to the internet or the host's network.
+  runners:
+    internal: true
+  egress:
 
 volumes:
   postgres_data:

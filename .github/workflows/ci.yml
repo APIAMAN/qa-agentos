@@ -83,6 +83,25 @@ jobs:
         run: |
           cd apps/api && uv run alembic upgrade head
 
+  container-isolation:
+    name: Container isolation (egress proxy)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.3.3
+        with:
+          version: "0.13.9"
+          enable-cache: true
+
+      - name: Install dependencies from lockfile
+        run: uv sync --locked --all-packages --all-extras --python 3.12
+
+      - name: Run container tests
+        run: uv run pytest apps/api/tests_containers -v
+
   frontend-ci:
     name: Frontend CI (Next.js 16 / TypeScript)
     runs-on: ubuntu-latest

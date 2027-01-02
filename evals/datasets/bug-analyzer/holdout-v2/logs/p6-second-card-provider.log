@@ -1,0 +1,4 @@
+{"time":"2026-12-06T16:45:00Z","level":"error","msg":"charge through provider A failed","exception":{"type":"ConnectionError","message":"provider A is unreachable","stack":["at charge (/srv/pay/providerA.js:33:13)","at pay (/srv/pay/checkout.js:71:18)"]}}
+{"time":"2026-12-06T16:45:01Z","level":"warn","msg":"charge completed through provider B"}
+{"time":"2026-12-06T16:48:20Z","level":"error","msg":"charge through provider A failed","exception":{"type":"ConnectionError","message":"provider A is unreachable","stack":["at charge (/srv/pay/providerA.js:33:13)","at pay (/srv/pay/checkout.js:71:18)"]}}
+{"time":"2026-12-06T16:48:21Z","level":"warn","msg":"charge completed through provider B"}

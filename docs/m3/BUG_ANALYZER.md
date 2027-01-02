@@ -23,7 +23,7 @@ POST /v1/runs/{id}/report:export    immutable JSON + HTML version (artifacts)
 ```
 
 Nothing here is a second runtime: the agent is YAML (`agents/bug-analyzer.yaml`,
-`prompts/bug-analyzer/2.1.0.md`), the tool is a registry entry (`tools.yaml`), and both run through
+`prompts/bug-analyzer/2.1.1.md`), the tool is a registry entry (`tools.yaml`), and both run through
 the existing dispatcher, gateway, approvals, retries, fencing and reaper.
 
 ## 2. `log.parse` (deterministic tool)
@@ -69,6 +69,7 @@ forbids citing signature ids that `log.parse` did not return.
 The stored output has the facts and `severity`, so reports, duplicate detection and evals read it as before.
 The step runs before the output is saved; if it cannot run, the run fails with `OUTPUT_TRANSFORM_FAILED`.
 Prompt 2.1.0 adds a definition for each `category`; the severity facts and rules are the same as in 2.0.0.
+Prompt 2.1.1 narrows `payments_not_processed` to errors that show the payment step itself failing.
 The report page and HTML export show `severity` but not the facts (they are in the run's output JSON).
 
 Permissions: `artifact:read` and `member`. Registry sync does not set
@@ -257,10 +258,10 @@ an ANN index applies (1536 dims, migration 0006) the search is an exact scan of 
 
 | # | Status | Notes |
 |---|---|---|
-| AC1 | NOT VERIFIED | Local live command ready (EVALS.md §5); blocked on an available agent model (gemini-2.5-flash is 404 for this account) |
+| AC1 | PASS | Agent 2.1.1 on `gemini-3.5-flash-lite`, three runs (2027-01-02): severity 16/16 each, every gate passed ([EVALS.md](EVALS.md) §2) |
 | AC2 | PASS with fake embedder | Exact matching verified with shipped defaults; embedding path verified with the fake embedder; Gemini verified live: precision/recall 1.0 at threshold 0.95 (reference outputs) |
 | AC3 | PASS | Including a real MinIO round trip |
-| AC4 | PARTIAL | Gate + `ac4` comparison proven with scripted model/judge; real-model run needs agent model + D2 judge decisions |
+| AC4 | PASS | One local `--mode ac4` run (2027-01-02): the baseline passed every gate, the weakened prompt failed every gate ([EVALS.md](EVALS.md) §2) |
 
 ## 9. Known limitations
 

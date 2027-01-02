@@ -294,7 +294,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--thresholds", type=pathlib.Path, default=EVALS_DIR / "thresholds.yaml")
     ap.add_argument("--out", type=pathlib.Path, default=EVALS_DIR / "results" / "bug-analyzer-v3.json")
     ap.add_argument("--embedder", choices=["fake", "gateway"], default="fake", help="duplicate-gate embedder (default fake: no embedding calls)")
-    ap.add_argument("--dataset-version", choices=["v1", "v2", "v3", "holdout-v1"], default="v3", help="v1, v2: replay outputs recorded on them; holdout-v1: severity cases kept out of prompt work")
+    ap.add_argument("--dataset-version", choices=["v1", "v2", "v3", "holdout-v1", "holdout-v2"], default="v3", help="v1, v2: replay outputs recorded on them; holdout-*: severity cases kept out of prompt work")
     ap.add_argument("--cases", default=None, help="comma-separated case ids (default: all)")
     ap.add_argument("--max-cases", type=int, default=None)
     ap.add_argument("--prompt-file", type=pathlib.Path, default=None, help="live: run the agent with this system prompt instead")

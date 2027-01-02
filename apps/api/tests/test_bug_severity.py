@@ -50,7 +50,7 @@ def test_severity_rules(harm: str, flow: str, outcome: str, errors: Optional[int
     assert severity_from_facts({"urgent_harm": harm, "user_flow": flow, "user_outcome": outcome}, errors) == severity
 
 
-@pytest.mark.parametrize("version, count", [("v3", 16), ("holdout-v1", 8)])
+@pytest.mark.parametrize("version, count", [("v3", 16), ("holdout-v1", 8), ("holdout-v2", 8)])
 def test_rules_reach_every_labeled_severity_from_the_right_facts(version: str, count: int) -> None:
     cases = yaml.safe_load((DATASETS / version / "dataset.yaml").read_text(encoding="utf-8"))["cases"]
     reference = json.loads((DATASETS / version / "reference_outputs.json").read_text(encoding="utf-8"))["outputs"]

@@ -15,7 +15,8 @@ evals/
   datasets/bug-analyzer/v1/        frozen: 14 cases, used by the 2026-12-02 evidence
   datasets/bug-analyzer/v2/        frozen: the v1 cases plus 2
   datasets/bug-analyzer/v3/        current: the v2 cases, re-frozen for parser 1.2.0
-  datasets/bug-analyzer/holdout-v1/  8 severity cases kept out of prompt work (not part of AC1)
+  datasets/bug-analyzer/holdout-v1/  8 severity cases, used up (not part of AC1)
+  datasets/bug-analyzer/holdout-v2/  8 severity cases for prompt 2.1.1, run once per prompt (not part of AC1)
     logs/*.log                     synthetic, sanitized log bundles (v3 reads those of v1 and v2)
     dataset.yaml                   labels, frozen log.parse signatures, duplicate / distinct pairs
     reference_outputs.json         hand-written reference reports (harness self-test only)
@@ -69,7 +70,44 @@ a repair; the longest reply was 667 tokens. G-Eval was not run (no judge model).
 
 **Prompt 2.1.0** defines each category, which 2.0.0 only listed; the severity text is unchanged. The definitions
 were written after seeing these misses, so a better score on the same cases is weak evidence.
-**It has not been run on a real model.**
+On `gemini-3.5-flash-lite` (2026-12-28) three full AC1 runs scored 14, 15 and 15 of 16, so one run was below the
+gate; the AC4 run was stopped by provider errors. Every severity miss was 01 or 02: a failed order reported as
+`payments_not_processed`, which makes it `critical`.
+
+**Prompt 2.1.1** (active since 2026-12-28) changes one line: `payments_not_processed` needs errors that show the
+payment step itself failing. `holdout-v2` was written for it: 3 `critical` cases where payments fail, 3 `high` where
+an order, booking or checkout fails before payment, and 2 `medium` where the payment went through.
+
+Results on `gemini-3.5-flash-lite` (2026-12-28), run with `--prompt-file` before the prompt was activated:
+
+| | Severity correct | Other gates |
+|---|---|---|
+| `holdout-v2`, prompt 2.1.0 | 8/8 | all passed |
+| `holdout-v2`, prompt 2.1.1 | 8/8 | all passed |
+| v3, prompt 2.1.1, run 1 | 16/16 | all passed |
+| v3, prompt 2.1.1, run 2 | 16/16 | passed, but faithfulness not scored (call limit reached) |
+
+These four runs are not AC1 results: a planned third v3 run was not made and run 2 is incomplete.
+
+**Agent 2.1.1, official runs, 2027-01-02 (`gemini-3.5-flash-lite`): AC1 PASS in all three runs, AC4 PASS.**
+
+| | AC1 run 1 | AC1 run 2 | AC1 run 3 | AC4 baseline | AC4 weakened | Min |
+|---|---|---|---|---|---|---|
+| Severity correct | 16/16 | 16/16 | 16/16 | 16/16 | 5/16 (0.312) | 0.90 |
+| Category accuracy | 0.938 | 0.938 | 0.875 | 0.938 | 0.062 | 0.70 |
+| Signature accuracy | 1.000 | 1.000 | 1.000 | 1.000 | 0.000 | 0.90 |
+| Grounding, duplicate recall and precision | 1.000 | 1.000 | 1.000 | 1.000 | 0.000 | 1.00 |
+| Faithfulness (G-Eval) | 1.000 | 1.000 | 1.000 | 0.981 | 0.000 | 0.70 |
+
+All 16 weakened cases gave an output, so that run failed on quality and not on provider errors. The only misses of
+agent 2.1.1 were in category: 11 (`other` for `configuration`, every run) and 16 (`integration` for `availability`,
+AC1 run 3). The preflight and the four runs made 246 calls, about $0.20 at paid prices. HTTP 503 was retried up to
+five times per call (4 retries in total); any other provider error would have stopped the test. The raw reports are
+in the gitignored `evals/results/m3-acceptance-2.1.1-20261228-180914/` on the machine that ran them.
+
+Read this with care: the 2.1.1 wording was written after seeing 01 and 02, and `holdout-v2` scored 8/8 with 2.1.0
+too, so it shows no harm but not that the change generalizes. The judge is the same model as the agent, so the
+faithfulness score may be generous; the other gates do not use a judge. AC4 was run once.
 
 **Holdout (`--dataset-version holdout-v1`).** Prompt 1.2.0 was written with 14 and 15 in view, so v2 alone
 cannot show that it generalizes. The 8 holdout cases (4 `medium`, 3 `high`, 1 `critical`) were written after
@@ -183,7 +221,7 @@ A case without an output blocks `PASS`: the verdict is `NOT VERIFIED`, or `FAIL`
 - Free-tier status cannot be read through the API. Check the project's tier at
   `aistudio.google.com/projects` (Free = no linked billing; Tier 1 = billing linked, all usage
   charged) and limits at `aistudio.google.com/rate-limit`. The rate-limits page publishes no RPM/RPD for
-  these models. **AC1/AC4 runs wait for that confirmation.**
+  these models.
 - Same model as agent and judge (if both are 3.5 Flash-Lite) risks self-preference bias in G-Eval;
   the deterministic gates (severity, signature, grounding) are unaffected.
 
@@ -255,5 +293,5 @@ evidence** (`ac1.verdict` NOT VERIFIED).
 - ~~Gemini-compatible nullable fields~~: fixed in `runtime/gateway/client.py` (2026-11-25).
 - ~~Strict output schema on tool-request turns~~: fixed in `runtime/graph/nodes.py` (Option 1, 2026-11-25).
 - ~~Repair turns in JSON object mode~~: fixed in `runtime/graph/nodes.py` (2026-12-02).
-- **Baseline severity accuracy** (AC1/AC4 blocker): 11-12/14 on `gemini-3.5-flash-lite`; see `docs/m3/evidence/2026-12-02/`.
+- ~~Baseline severity accuracy~~ (AC1/AC4 blocker): resolved with agent 2.1.1, 16/16 in every official run (2027-01-02, §2).
 - The 0.70 faithfulness minimum is a starting point; set it from the first real runs.

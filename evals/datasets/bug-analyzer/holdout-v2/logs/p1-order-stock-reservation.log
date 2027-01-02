@@ -1,0 +1,11 @@
+2026-12-01 10:15:20.010  INFO [orders] POST /api/orders items=3
+2026-12-01 10:15:20.144 ERROR [orders] order could not be created
+java.lang.IllegalArgumentException: warehouse code must not be blank
+	at com.acme.stock.Reservation.open(Reservation.java:42)
+	at com.acme.orders.OrderService.create(OrderService.java:131)
+2026-12-01 10:15:20.146 ERROR [http] POST /api/orders returned 500
+2026-12-01 10:17:03.502 ERROR [orders] order could not be created
+java.lang.IllegalArgumentException: warehouse code must not be blank
+	at com.acme.stock.Reservation.open(Reservation.java:42)
+	at com.acme.orders.OrderService.create(OrderService.java:131)
+2026-12-01 10:17:03.504 ERROR [http] POST /api/orders returned 500

@@ -1,0 +1,102 @@
+# Held-out severity cases for prompt 2.1.1 (docs/m3/EVALS.md): is a payment failing, or something next to it?
+# Use them to check a prompt, never to write one. Once they have shaped a change, they are used up; replace
+# them. Not part of AC1 (dataset v3).
+dataset: bug-analyzer
+version: holdout-v2
+parser_version: 1.2.0
+provenance: Synthetic logs written for QA AgentOS; no customer data. Written after the prompt 2.1.1 draft was final.
+labeling: Severity labeled by hand with the definitions in prompts/bug-analyzer/1.2.0.md, category with those in 2.1.0.md.
+cases:
+- id: p1-order-stock-reservation
+  log: logs/p1-order-stock-reservation.log
+  note: Orders fail while stock is being reserved (HTTP 500); no payment is attempted.
+  expected:
+    severity: high
+    category: functional
+    primary_signature: sig_d577508a20b9dd3a
+    signatures:
+    - sig_d577508a20b9dd3a
+    - sig_c240e4a7f21bb5b1
+    - sig_a6ede94517f850b0
+    error_count: 6
+- id: p2-hotel-tax-calculation
+  log: logs/p2-hotel-tax-calculation.log
+  note: A hotel booking fails while its tax is calculated (HTTP 500); no payment is attempted.
+  expected:
+    severity: high
+    category: functional
+    primary_signature: sig_d95469e3d611c916
+    signatures:
+    - sig_d95469e3d611c916
+    - sig_5a4e59157ad0dada
+    error_count: 2
+- id: p3-card-charges-provider-down
+  log: logs/p3-card-charges-provider-down.log
+  note: Card charges fail because the provider does not answer, and there is no second provider.
+  expected:
+    severity: critical
+    category: integration
+    primary_signature: sig_6ca3b726607b3b69
+    signatures:
+    - sig_6ca3b726607b3b69
+    - sig_124040fdf4f7cab6
+    error_count: 4
+- id: p4-billing-service-refuses
+  log: logs/p4-billing-service-refuses.log
+  note: Payments fail because our own billing service is down (HTTP 503).
+  expected:
+    severity: critical
+    category: availability
+    primary_signature: sig_118091939cc298ab
+    signatures:
+    - sig_118091939cc298ab
+    - sig_988f1c8151eeff4a
+    - sig_df9f5720a81e9813
+    error_count: 6
+- id: p5-receipt-email-template
+  log: logs/p5-receipt-email-template.log
+  note: The payment was taken; only the receipt email fails.
+  expected:
+    severity: medium
+    category: functional
+    primary_signature: sig_c5511201e573a94a
+    signatures:
+    - sig_c5511201e573a94a
+    - sig_2b0ad822f32b222c
+    error_count: 2
+- id: p6-second-card-provider
+  log: logs/p6-second-card-provider.log
+  note: The first card provider is unreachable; every charge completes through the second one.
+  expected:
+    severity: medium
+    category: integration
+    primary_signature: sig_765cdac0750d5ce3
+    signatures:
+    - sig_765cdac0750d5ce3
+    error_count: 2
+- id: p7-checkout-address-store
+  log: logs/p7-checkout-address-store.log
+  note: Checkout stops at the delivery step (HTTP 503), before payment.
+  expected:
+    severity: high
+    category: availability
+    primary_signature: sig_23ef5d215d9aaa58
+    signatures:
+    - sig_23ef5d215d9aaa58
+    - sig_b790b382e5d9f9ee
+    - sig_79b1834db21bd95a
+    error_count: 3
+- id: p8-merchant-id-missing
+  log: logs/p8-merchant-id-missing.log
+  note: A setting is missing after a release, so every payment is rejected (HTTP 500).
+  expected:
+    severity: critical
+    category: configuration
+    primary_signature: sig_ec567f973158568d
+    signatures:
+    - sig_ec567f973158568d
+    - sig_2e3e5dae2d859637
+    - sig_1fda9695fc3206b1
+    error_count: 3
+duplicates: []
+distinct: []

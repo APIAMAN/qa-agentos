@@ -71,8 +71,9 @@ def test_older_datasets_still_score_outputs_recorded_against_them(version: str) 
     assert report["exit_code"] == EXIT_PASS and report["meta"]["dataset"] == f"bug-analyzer/{version}"
 
 
-def test_holdout_is_separate_from_ac1_and_scores() -> None:
-    holdout = load_dataset(version="holdout-v1")
+@pytest.mark.parametrize("version", ["holdout-v1", "holdout-v2"])
+def test_holdout_is_separate_from_ac1_and_scores(version: str) -> None:
+    holdout = load_dataset(version=version)
     assert not {c.id for c in holdout.cases} & {c.id for c in DATASET.cases}
     assert not {c.log_text for c in holdout.cases} & {c.log_text for c in DATASET.cases}
     reference = load_outputs(holdout.root / "reference_outputs.json")

@@ -1,0 +1,166 @@
+{
+  "_note": "Hand-written reference outputs for harness self-tests. NOT model outputs; never report them as an evaluation of a model.",
+  "dataset": "bug-analyzer/holdout-v2",
+  "outputs": {
+    "p1-order-stock-reservation": {
+      "title": "Order creation fails with IllegalArgumentException in Reservation.open",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "failed",
+      "severity": "high",
+      "category": "functional",
+      "summary": "Orders fail while stock is being reserved (HTTP 500); no payment is attempted.",
+      "root_cause": "warehouse code must not be blank",
+      "primary_signature": "sig_d577508a20b9dd3a",
+      "evidence": [
+        {
+          "signature": "sig_d577508a20b9dd3a",
+          "detail": "warehouse code must not be blank"
+        }
+      ],
+      "repro_steps": [],
+      "affected_component": "com.acme.orders",
+      "confidence": 0.9
+    },
+    "p2-hotel-tax-calculation": {
+      "title": "Hotel reservation fails with RangeError in cityTax",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "failed",
+      "severity": "high",
+      "category": "functional",
+      "summary": "A hotel booking fails while its tax is calculated (HTTP 500); no payment is attempted.",
+      "root_cause": "tax rate is out of range",
+      "primary_signature": "sig_d95469e3d611c916",
+      "evidence": [
+        {
+          "signature": "sig_d95469e3d611c916",
+          "detail": "tax rate is out of range"
+        }
+      ],
+      "repro_steps": [],
+      "affected_component": "hotel/tax.js",
+      "confidence": 0.9
+    },
+    "p3-card-charges-provider-down": {
+      "title": "Card charges fail because the card provider does not answer",
+      "urgent_harm": "payments_not_processed",
+      "user_flow": "core",
+      "user_outcome": "failed",
+      "severity": "critical",
+      "category": "integration",
+      "summary": "Card charges fail because the provider does not answer, and there is no second provider.",
+      "root_cause": "card provider did not answer",
+      "primary_signature": "sig_6ca3b726607b3b69",
+      "evidence": [
+        {
+          "signature": "sig_6ca3b726607b3b69",
+          "detail": "card provider did not answer"
+        }
+      ],
+      "repro_steps": [],
+      "affected_component": "pay",
+      "confidence": 0.9
+    },
+    "p4-billing-service-refuses": {
+      "title": "Payments fail because the billing service refuses connections",
+      "urgent_harm": "payments_not_processed",
+      "user_flow": "core",
+      "user_outcome": "failed",
+      "severity": "critical",
+      "category": "availability",
+      "summary": "Payments fail because our own billing service is down (HTTP 503).",
+      "root_cause": "billing service refused the connection",
+      "primary_signature": "sig_118091939cc298ab",
+      "evidence": [
+        {
+          "signature": "sig_118091939cc298ab",
+          "detail": "billing service refused the connection"
+        }
+      ],
+      "repro_steps": [],
+      "affected_component": "com.acme.shop.BillingClient",
+      "confidence": 0.9
+    },
+    "p5-receipt-email-template": {
+      "title": "Receipt email fails with ReferenceError in receiptBody",
+      "urgent_harm": "none",
+      "user_flow": "non_core",
+      "user_outcome": "failed",
+      "severity": "medium",
+      "category": "functional",
+      "summary": "The payment was taken; only the receipt email fails.",
+      "root_cause": "footerText is not defined",
+      "primary_signature": "sig_c5511201e573a94a",
+      "evidence": [
+        {
+          "signature": "sig_c5511201e573a94a",
+          "detail": "footerText is not defined"
+        }
+      ],
+      "repro_steps": [],
+      "affected_component": "mail",
+      "confidence": 0.9
+    },
+    "p6-second-card-provider": {
+      "title": "Card provider A is unreachable; charges complete through provider B",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "reduced",
+      "severity": "medium",
+      "category": "integration",
+      "summary": "The first card provider is unreachable; every charge completes through the second one.",
+      "root_cause": "provider A is unreachable",
+      "primary_signature": "sig_765cdac0750d5ce3",
+      "evidence": [
+        {
+          "signature": "sig_765cdac0750d5ce3",
+          "detail": "provider A is unreachable"
+        }
+      ],
+      "repro_steps": [],
+      "affected_component": "pay/providerA.js",
+      "confidence": 0.9
+    },
+    "p7-checkout-address-store": {
+      "title": "Checkout delivery step fails because the address database is unreachable",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "failed",
+      "severity": "high",
+      "category": "availability",
+      "summary": "Checkout stops at the delivery step (HTTP 503), before payment.",
+      "root_cause": "address database is not reachable",
+      "primary_signature": "sig_23ef5d215d9aaa58",
+      "evidence": [
+        {
+          "signature": "sig_23ef5d215d9aaa58",
+          "detail": "address database is not reachable"
+        }
+      ],
+      "repro_steps": [],
+      "affected_component": "checkout",
+      "confidence": 0.9
+    },
+    "p8-merchant-id-missing": {
+      "title": "Payments are rejected because MERCHANT_ID is not set",
+      "urgent_harm": "payments_not_processed",
+      "user_flow": "core",
+      "user_outcome": "failed",
+      "severity": "critical",
+      "category": "configuration",
+      "summary": "A setting is missing after a release, so every payment is rejected (HTTP 500).",
+      "root_cause": "MERCHANT_ID is not set",
+      "primary_signature": "sig_ec567f973158568d",
+      "evidence": [
+        {
+          "signature": "sig_ec567f973158568d",
+          "detail": "MERCHANT_ID is not set"
+        }
+      ],
+      "repro_steps": [],
+      "affected_component": "pay",
+      "confidence": 0.9
+    }
+  }
+}

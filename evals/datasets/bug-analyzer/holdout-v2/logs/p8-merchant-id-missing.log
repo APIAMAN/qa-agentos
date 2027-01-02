@@ -1,0 +1,10 @@
+2026-12-08 06:00:01,000 INFO  [pay] release 5.2.0 started
+2026-12-08 06:03:12,480 ERROR [pay] payment rejected before it was sent
+Traceback (most recent call last):
+  File "/app/pay/gateway.py", line 18, in open
+    merchant = settings["MERCHANT_ID"]
+  File "/app/pay/settings.py", line 31, in __getitem__
+    raise MissingSetting("MERCHANT_ID is not set")
+pay.errors.MissingSetting: MERCHANT_ID is not set
+2026-12-08 06:03:12,482 ERROR [http] POST /api/payments returned 500
+2026-12-08 06:04:55,019 WARN  [pay] every payment since the release was rejected

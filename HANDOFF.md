@@ -12,7 +12,7 @@ The M3-R reliability handoff follows below.
 | Reports | `modules/reports/` (schema 1.1, builder, HTML, export, versions), migration `0004_m3_reports`, `main.py` (+2 lines) |
 | Log parser tool | `runtime/tools/builtin/logparse.py`, `tools.yaml` (`log.parse`), `runtime/tools/dispatcher.py` (+mapping), `runtime/storage.py` (optional `max_bytes` range read) |
 | Tool injection | `runtime/executor.py` (optional `tool_implementations`; sink may return extra event fields), `modules/bugs/tools.py`, `workers/main.py`, `modules/runs/dispatcher.py` |
-| Agent | `agents/bug-analyzer.yaml`, `prompts/bug-analyzer/2.1.0.md` |
+| Agent | `agents/bug-analyzer.yaml`, `prompts/bug-analyzer/2.1.1.md` |
 | Embeddings | `runtime/gateway/embeddings.py`, `runtime/gateway/client.py` (`embeddings()`), `core/config.py` (EMBEDDING_*, DUPLICATE_SIMILARITY_THRESHOLD), `deploy/litellm/config.yaml` (`embedder` alias) |
 | Bugs | `modules/bugs/{matching,service}.py`, `models/domain.py` (`Report`, `BugCluster`, `BugReport`), migrations `0005_m3_bugs` + `0006_m3_bug_embedding_index`, `modules/runs/output.py` (default output sink), `modules/artifacts/service.py` (optional artifact name) |
 | Console | `apps/web/app/runs/[id]/report/page.tsx` (new), `apps/web/app/runs/[id]/page.tsx` (Report link) |
@@ -43,9 +43,9 @@ pnpm install --frozen-lockfile && pnpm --filter web typecheck && pnpm --filter w
    `evals/run.py --mode live|ac4 --allow-live` (docs/m3/EVALS.md §5). The `judge` alias is
    `gemini-3.5-flash-lite`, and so is `classifier` (approved 2026-12-02). AC4 is the local `--mode ac4`
    run (CI stays model-free).
-3. Real-model results (2026-12-02, docs/m3/evidence/2026-12-02/): AC1 **FAIL** (severity 11-12/14,
-   needs ≥ 0.90; cases 05 and 14 consistently medium→high); AC4 **FAIL** (weakened prompt caught, but the
-   baseline fails severity). Next: a decision on prompt severity guidance, label review or another model.
+3. Real-model results (2027-01-02, agent 2.1.1, `gemini-3.5-flash-lite`): AC1 **PASS** (severity 16/16 in
+   three runs); AC4 **PASS** (the baseline passes every gate, the weakened prompt fails). Results and limits:
+   docs/m3/EVALS.md §2. The runs of 2026-12-02 (docs/m3/evidence/2026-12-02/) failed on severity.
 
 ---
 

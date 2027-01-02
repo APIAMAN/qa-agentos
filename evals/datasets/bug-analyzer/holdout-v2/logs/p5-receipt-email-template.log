@@ -1,0 +1,6 @@
+2026-12-05T13:20:05.000Z info: [mail] building receipt
+2026-12-05T13:20:05.031Z error: [mail] receipt email failed
+ReferenceError: footerText is not defined
+    at receiptBody (/srv/mail/templates/receipt.js:64:20)
+    at sendReceipt (/srv/mail/send.js:22:15)
+2026-12-05T13:20:05.032Z warn: [mail] payment was taken and the order is complete; receipt email not sent

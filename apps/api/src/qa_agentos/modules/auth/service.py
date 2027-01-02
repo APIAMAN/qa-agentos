@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime, timezone
 from typing import Any, Callable, Coroutine, Optional
 
 from fastapi import Depends, Header
@@ -27,6 +28,14 @@ async def authenticate_user(db: AsyncSession, email: str, password: str) -> Opti
     if not verify_password(password, user.hashed_password):
         return None
     return user
+
+
+def _has_expired(expires_at: Optional[datetime]) -> bool:
+    if expires_at is None:
+        return False
+    if expires_at.tzinfo is None:  # stored values are UTC; some drivers return them naive
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    return expires_at <= datetime.now(timezone.utc)
 
 
 async def get_current_identity(
@@ -60,6 +69,8 @@ async def get_current_identity(
         api_key = res_key.scalar_one_or_none()
         if not api_key:
             raise UnauthorizedError(message="Invalid API Key")
+        if _has_expired(api_key.expires_at):
+            raise UnauthorizedError(message="API key has expired")
         return Identity(
             project_id=api_key.project_id,
             api_key_id=api_key.id,
@@ -70,12 +81,23 @@ async def get_current_identity(
     raise UnauthorizedError(message="Authentication credentials required (Bearer token or X-API-Key header)")
 
 
+async def require_user(identity: Identity = Depends(get_current_identity)) -> Identity:
+    """Only a signed-in user. No API key may do this, whatever its scopes: a key that can create keys
+    could give itself more permissions or reach other projects."""
+    if identity.is_api_key or identity.user_id is None:
+        raise ForbiddenError(message="This action requires a signed-in user; API keys are not allowed")
+    return identity
+
+
+def ensure_scope(identity: Identity, required_scope: str) -> None:
+    """Refuse an API key without the scope. Signed-in users have every scope."""
+    if identity.is_api_key and "*" not in identity.scopes and required_scope not in identity.scopes:
+        raise ForbiddenError(message=f"API Key lacks required scope: {required_scope}")
+
+
 def require_scope(required_scope: str) -> Callable[[Identity], Coroutine[Any, Any, Identity]]:
     async def scope_checker(identity: Identity = Depends(get_current_identity)) -> Identity:
-        if identity.is_api_key:
-            if "*" in identity.scopes or required_scope in identity.scopes:
-                return identity
-            raise ForbiddenError(message=f"API Key lacks required scope: {required_scope}")
+        ensure_scope(identity, required_scope)
         return identity
 
     return scope_checker

@@ -8,7 +8,7 @@ from qa_agentos.core.errors import NotFoundError
 from qa_agentos.core.security import hash_api_key
 from qa_agentos.models.domain import APIKey, Project
 from qa_agentos.modules.auth.schemas import Identity
-from qa_agentos.modules.auth.service import get_current_identity, require_scope
+from qa_agentos.modules.auth.service import require_scope, require_user
 from qa_agentos.modules.projects.schemas import APIKeyCreate, APIKeyResponse, ProjectCreate, ProjectResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,7 +20,7 @@ router = APIRouter(prefix="/projects", tags=["Projects"])
 async def create_project(
     payload: ProjectCreate,
     db: AsyncSession = Depends(get_db),
-    identity: Identity = Depends(get_current_identity),
+    identity: Identity = Depends(require_user),
 ) -> ProjectResponse:
     project = Project(
         name=payload.name,
@@ -52,7 +52,7 @@ async def create_project_api_key(
     project_id: uuid.UUID,
     payload: APIKeyCreate,
     db: AsyncSession = Depends(get_db),
-    identity: Identity = Depends(get_current_identity),
+    identity: Identity = Depends(require_user),
 ) -> APIKeyResponse:
     stmt = select(Project).where(Project.id == project_id)
     res = await db.execute(stmt)

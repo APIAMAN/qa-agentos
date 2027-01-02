@@ -20,6 +20,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { Alert } from "@/components/ui/Feedback";
 import { Field, Input } from "@/components/ui/Field";
 import { Tabs } from "@/components/ui/Tabs";
+import { TestResults } from "@/components/testing/TestResults";
 import { errorMessage, readJson } from "@/lib/api";
 import { formatCost, formatDateTime, formatDuration, formatNumber, runDurationMs, shortId } from "@/lib/format";
 import { agentLabel, isTerminal } from "@/lib/runs";
@@ -148,7 +149,7 @@ function RunView({ runId }: { runId: string }) {
   const steps = useApi<RunStep[]>(`/v1/runs/${runId}/steps`);
   const approvals = useApi<Page<Approval>>(`/v1/approvals?run_id=${runId}&limit=100`);
   const artifacts = useApi<Page<Artifact>>(`/v1/artifacts?run_id=${runId}&limit=100`);
-  const [tab, setTab] = useState("steps");
+  const [chosenTab, setTab] = useState<string | null>(null);
 
   const refreshAll = useCallback(() => {
     void run.refresh();
@@ -157,6 +158,8 @@ function RunView({ runId }: { runId: string }) {
     void artifacts.refresh();
   }, [run.refresh, steps.refresh, approvals.refresh, artifacts.refresh]); // eslint-disable-line react-hooks/exhaustive-deps -- the functions are stable, their objects are not
 
+  const isTestRun = ["api_test", "browser_test"].includes(run.data?.resolved_agent?.kind ?? "");
+  const tab = chosenTab ?? (isTestRun ? "tests" : "steps");
   const active = run.data !== null && !isTerminal(run.data.status);
   const stream = useRunStream(runId, active, refreshAll);
   useSecondsTick(active);
@@ -226,6 +229,7 @@ function RunView({ runId }: { runId: string }) {
               value={tab}
               onChange={setTab}
               items={[
+                ...(isTestRun ? [{ id: "tests", label: "Tests" }] : []),
                 { id: "steps", label: `Steps (${steps.data?.length ?? "…"})` },
                 { id: "output", label: "Output" },
                 { id: "artifacts", label: `Artifacts (${artifacts.data?.total ?? "…"})` },
@@ -235,6 +239,7 @@ function RunView({ runId }: { runId: string }) {
                 ...(data.error ? [{ id: "error", label: "Error details" }] : []),
               ]}
             >
+              {tab === "tests" && <TestResults key={active ? "live" : "final"} runId={runId} active={active} artifacts={artifacts.data?.items ?? []} />}
               {tab === "steps" && (
                 <ApiContent state={steps} errorTitle="Steps could not be loaded" rows={3}>
                   {(items) => <RunSteps steps={items} finished={!active} />}

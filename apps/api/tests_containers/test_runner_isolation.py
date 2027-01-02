@@ -65,6 +65,9 @@ async def run(request, client, report, files):
             subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)"], start_new_session=own_session)
         open("secret.txt", "w").write("x")
         await asyncio.sleep(600)
+    if "base_url" in request.plan.body:  # the probe takes the place of the API test engine
+        from qa_agentos.runner.http_engine import run_http
+        return await run_http(request, client, report, files)
     await real(request, client, report, files)
 probe.run_probe = run
 """
@@ -183,6 +186,28 @@ async def test_files_leave_the_runner_and_nothing_stays(client):
     output = await client.execute(request(body))
     assert output.files == {"response-1": b"shop"} and output.result.artifacts[0].size_bytes == 4
     assert inside("import os; print(os.listdir('/work'))") == "[]"
+
+
+async def test_api_test_engine_works_in_the_image(client):
+    """The image has everything it needs, and the login only goes where it may."""
+    step = {"operation": "read", "method": "GET", "path": "/", "status": ["200"], "auth": ["token"]}
+    case = {"title": "t", "origin": "model"}
+    body = {
+        "base_url": "http://shop", "auth": {"token": {"credential": "login", "kind": "bearer"}},
+        "operations": {"read": {"responses": {"200": {"json_schema": {"type": "object"}}}}},
+        "cases": [{**case, "id": "text", "steps": [step]}, {**case, "id": "status", "steps": [{**step, "operation": "other"}]}],
+    }  # fmt: skip
+    body["operations"]["other"] = {"responses": {}}
+    job = request(body)
+    job = job.model_copy(update={"plan": TestPlan(format_version="1.0", case_ids=("text", "status"), body=body)})
+    output = await client.execute(job)
+    text, status = output.result.cases
+    assert status.status is CaseStatus.PASSED, status.failure
+    assert text.status is CaseStatus.FAILED and "is not valid JSON" in text.failure.message
+    [evidence] = output.files.values()
+    assert b'"status": 200' in evidence and PASSWORD.encode() not in evidence
+    job = request({**body, "base_url": "http://postgres"}, "http://postgres").model_copy(update={"plan": TestPlan(format_version="1.0", case_ids=("text", "status"), body={**body, "base_url": "http://postgres"})})
+    assert {c.status for c in (await client.execute(job)).result.cases} == {CaseStatus.ERROR}
 
 
 async def test_job_that_needs_too_much_memory_fails_alone(client):

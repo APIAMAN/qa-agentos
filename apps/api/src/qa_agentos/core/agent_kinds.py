@@ -14,6 +14,8 @@ AGENT_KINDS: FrozenSet[str] = TEST_RUN_KINDS | {GENERIC_REACT}
 
 #: Input field of a test run that holds a ready plan. The run then needs no planning and no model.
 SAVED_PLAN_INPUT = "saved_plan"
+#: Input field that names a saved test suite. Its plan is loaded when the run starts.
+SUITE_INPUT = "suite_id"
 
 
 def kind_of_run(resolved_agent: Optional[Mapping[str, Any]]) -> str:
@@ -22,4 +24,6 @@ def kind_of_run(resolved_agent: Optional[Mapping[str, Any]]) -> str:
 
 
 def needs_model(kind: str, input_payload: Optional[Mapping[str, Any]]) -> bool:
-    return not (kind in TEST_RUN_KINDS and (input_payload or {}).get(SAVED_PLAN_INPUT) is not None)
+    payload = input_payload or {}
+    has_plan = payload.get(SAVED_PLAN_INPUT) is not None or payload.get(SUITE_INPUT) is not None
+    return not (kind in TEST_RUN_KINDS and has_plan)

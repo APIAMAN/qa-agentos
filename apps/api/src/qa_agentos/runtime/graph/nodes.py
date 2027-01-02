@@ -30,7 +30,7 @@ from qa_agentos.runtime.tools.dispatcher import (
 from qa_agentos.runtime.tools.errors import ToolInterruptedError
 
 
-def _format_user_prompt(input_payload: Dict[str, Any]) -> str:
+def format_user_prompt(input_payload: Dict[str, Any]) -> str:
     """Format input payload into the initial user prompt."""
     return f"Input Requirements & Specifications:\n```json\n{json.dumps(input_payload, indent=2)}\n```"
 
@@ -111,7 +111,7 @@ async def prepare_node(state: AgentState, config: RunnableConfig) -> Dict[str, A
                 messages.append({"role": "system", "content": prompt_template})
 
             input_payload = state.get("input_payload", {})
-            messages.append({"role": "user", "content": _format_user_prompt(input_payload)})
+            messages.append({"role": "user", "content": format_user_prompt(input_payload)})
             updates["messages"] = messages
 
         _safe_end(span, output_data={"step_count": updates["step_count"]})

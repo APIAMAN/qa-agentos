@@ -1,0 +1,816 @@
+{
+ "all-operations": {
+  "cases": [
+   {
+    "title": "An order costs price times quantity and can be read back",
+    "steps": [
+     {
+      "operation_id": "createProduct",
+      "login": "default",
+      "parameters": [],
+      "body_json": "{\"name\": \"Lamp {{unique}}\", \"price\": 20, \"stock\": 5}",
+      "expected_status": 201,
+      "checks": [],
+      "save": [
+       {
+        "name": "product",
+        "path": "$.id"
+       }
+      ]
+     },
+     {
+      "operation_id": "createOrder",
+      "login": "default",
+      "parameters": [],
+      "body_json": "{\"productId\": \"{{product}}\", \"quantity\": 3}",
+      "expected_status": 201,
+      "checks": [
+       {
+        "path": "$.total",
+        "op": "equals",
+        "value_json": "60"
+       }
+      ],
+      "save": [
+       {
+        "name": "order",
+        "path": "$.id"
+       }
+      ]
+     },
+     {
+      "operation_id": "getOrder",
+      "login": "default",
+      "parameters": [
+       {
+        "name": "orderId",
+        "value": "{{order}}"
+       }
+      ],
+      "body_json": null,
+      "expected_status": 200,
+      "checks": [
+       {
+        "path": "$.quantity",
+        "op": "equals",
+        "value_json": "3"
+       },
+       {
+        "path": "$.total",
+        "op": "equals",
+        "value_json": "60"
+       }
+      ],
+      "save": []
+     },
+     {
+      "operation_id": "deleteProduct",
+      "login": "default",
+      "parameters": [
+       {
+        "name": "productId",
+        "value": "{{product}}"
+       }
+      ],
+      "body_json": null,
+      "expected_status": 204,
+      "checks": [],
+      "save": []
+     }
+    ]
+   },
+   {
+    "title": "An order takes the quantity from the stock",
+    "steps": [
+     {
+      "operation_id": "createProduct",
+      "login": "default",
+      "parameters": [],
+      "body_json": "{\"name\": \"Lamp {{unique}}\", \"price\": 20, \"stock\": 5}",
+      "expected_status": 201,
+      "checks": [],
+      "save": [
+       {
+        "name": "product",
+        "path": "$.id"
+       }
+      ]
+     },
+     {
+      "operation_id": "createOrder",
+      "login": "default",
+      "parameters": [],
+      "body_json": "{\"productId\": \"{{product}}\", \"quantity\": 3}",
+      "expected_status": 201,
+      "checks": [],
+      "save": []
+     },
+     {
+      "operation_id": "getProduct",
+      "login": "default",
+      "parameters": [
+       {
+        "name": "productId",
+        "value": "{{product}}"
+       }
+      ],
+      "body_json": null,
+      "expected_status": 200,
+      "checks": [
+       {
+        "path": "$.stock",
+        "op": "equals",
+        "value_json": "2"
+       }
+      ],
+      "save": []
+     },
+     {
+      "operation_id": "deleteProduct",
+      "login": "default",
+      "parameters": [
+       {
+        "name": "productId",
+        "value": "{{product}}"
+       }
+      ],
+      "body_json": null,
+      "expected_status": 204,
+      "checks": [],
+      "save": []
+     }
+    ]
+   },
+   {
+    "title": "More than the stock cannot be ordered",
+    "steps": [
+     {
+      "operation_id": "createProduct",
+      "login": "default",
+      "parameters": [],
+      "body_json": "{\"name\": \"Lamp {{unique}}\", \"price\": 20, \"stock\": 2}",
+      "expected_status": 201,
+      "checks": [],
+      "save": [
+       {
+        "name": "product",
+        "path": "$.id"
+       }
+      ]
+     },
+     {
+      "operation_id": "createOrder",
+      "login": "default",
+      "parameters": [],
+      "body_json": "{\"productId\": \"{{product}}\", \"quantity\": 3}",
+      "expected_status": 409,
+      "checks": [],
+      "save": []
+     },
+     {
+      "operation_id": "getProduct",
+      "login": "default",
+      "parameters": [
+       {
+        "name": "productId",
+        "value": "{{product}}"
+       }
+      ],
+      "body_json": null,
+      "expected_status": 200,
+      "checks": [
+       {
+        "path": "$.stock",
+        "op": "equals",
+        "value_json": "2"
+       }
+      ],
+      "save": []
+     },
+     {
+      "operation_id": "deleteProduct",
+      "login": "default",
+      "parameters": [
+       {
+        "name": "productId",
+        "value": "{{product}}"
+       }
+      ],
+      "body_json": null,
+      "expected_status": 204,
+      "checks": [],
+      "save": []
+     }
+    ]
+   },
+   {
+    "title": "A removed product can no longer be read",
+    "steps": [
+     {
+      "operation_id": "createProduct",
+      "login": "default",
+      "parameters": [],
+      "body_json": "{\"name\": \"Lamp {{unique}}\", \"price\": 20, \"stock\": 5}",
+      "expected_status": 201,
+      "checks": [],
+      "save": [
+       {
+        "name": "product",
+        "path": "$.id"
+       }
+      ]
+     },
+     {
+      "operation_id": "getProduct",
+      "login": "default",
+      "parameters": [
+       {
+        "name": "productId",
+        "value": "{{product}}"
+       }
+      ],
+      "body_json": null,
+      "expected_status": 200,
+      "checks": [
+       {
+        "path": "$.price",
+        "op": "equals",
+        "value_json": "20"
+       }
+      ],
+      "save": []
+     },
+     {
+      "operation_id": "deleteProduct",
+      "login": "default",
+      "parameters": [
+       {
+        "name": "productId",
+        "value": "{{product}}"
+       }
+      ],
+      "body_json": null,
+      "expected_status": 204,
+      "checks": [],
+      "save": []
+     },
+     {
+      "operation_id": "getProduct",
+      "login": "default",
+      "parameters": [
+       {
+        "name": "productId",
+        "value": "{{product}}"
+       }
+      ],
+      "body_json": null,
+      "expected_status": 404,
+      "checks": [],
+      "save": []
+     }
+    ]
+   },
+   {
+    "title": "The total counts a new product",
+    "steps": [
+     {
+      "operation_id": "listProducts",
+      "login": "default",
+      "parameters": [],
+      "body_json": null,
+      "expected_status": 200,
+      "checks": [],
+      "save": [
+       {
+        "name": "before",
+        "path": "$.total"
+       }
+      ]
+     },
+     {
+      "operation_id": "createProduct",
+      "login": "default",
+      "parameters": [],
+      "body_json": "{\"name\": \"Lamp {{unique}}\", \"price\": 20, \"stock\": 5}",
+      "expected_status": 201,
+      "checks": [],
+      "save": [
+       {
+        "name": "product",
+        "path": "$.id"
+       }
+      ]
+     },
+     {
+      "operation_id": "listProducts",
+      "login": "default",
+      "parameters": [],
+      "body_json": null,
+      "expected_status": 200,
+      "checks": [
+       {
+        "path": "$.total",
+        "op": "not_equals",
+        "value_json": "\"{{before}}\""
+       }
+      ],
+      "save": []
+     },
+     {
+      "operation_id": "deleteProduct",
+      "login": "default",
+      "parameters": [
+       {
+        "name": "productId",
+        "value": "{{product}}"
+       }
+      ],
+      "body_json": null,
+      "expected_status": 204,
+      "checks": [],
+      "save": []
+     }
+    ]
+   }
+  ]
+ },
+ "products-only": {
+  "cases": [
+   {
+    "title": "A removed product can no longer be read",
+    "steps": [
+     {
+      "operation_id": "createProduct",
+      "login": "default",
+      "parameters": [],
+      "body_json": "{\"name\": \"Lamp {{unique}}\", \"price\": 20, \"stock\": 5}",
+      "expected_status": 201,
+      "checks": [],
+      "save": [
+       {
+        "name": "product",
+        "path": "$.id"
+       }
+      ]
+     },
+     {
+      "operation_id": "getProduct",
+      "login": "default",
+      "parameters": [
+       {
+        "name": "productId",
+        "value": "{{product}}"
+       }
+      ],
+      "body_json": null,
+      "expected_status": 200,
+      "checks": [
+       {
+        "path": "$.price",
+        "op": "equals",
+        "value_json": "20"
+       }
+      ],
+      "save": []
+     },
+     {
+      "operation_id": "deleteProduct",
+      "login": "default",
+      "parameters": [
+       {
+        "name": "productId",
+        "value": "{{product}}"
+       }
+      ],
+      "body_json": null,
+      "expected_status": 204,
+      "checks": [],
+      "save": []
+     },
+     {
+      "operation_id": "getProduct",
+      "login": "default",
+      "parameters": [
+       {
+        "name": "productId",
+        "value": "{{product}}"
+       }
+      ],
+      "body_json": null,
+      "expected_status": 404,
+      "checks": [],
+      "save": []
+     }
+    ]
+   },
+   {
+    "title": "The total counts a new product",
+    "steps": [
+     {
+      "operation_id": "listProducts",
+      "login": "default",
+      "parameters": [],
+      "body_json": null,
+      "expected_status": 200,
+      "checks": [],
+      "save": [
+       {
+        "name": "before",
+        "path": "$.total"
+       }
+      ]
+     },
+     {
+      "operation_id": "createProduct",
+      "login": "default",
+      "parameters": [],
+      "body_json": "{\"name\": \"Lamp {{unique}}\", \"price\": 20, \"stock\": 5}",
+      "expected_status": 201,
+      "checks": [],
+      "save": [
+       {
+        "name": "product",
+        "path": "$.id"
+       }
+      ]
+     },
+     {
+      "operation_id": "listProducts",
+      "login": "default",
+      "parameters": [],
+      "body_json": null,
+      "expected_status": 200,
+      "checks": [
+       {
+        "path": "$.total",
+        "op": "not_equals",
+        "value_json": "\"{{before}}\""
+       }
+      ],
+      "save": []
+     },
+     {
+      "operation_id": "deleteProduct",
+      "login": "default",
+      "parameters": [
+       {
+        "name": "productId",
+        "value": "{{product}}"
+       }
+      ],
+      "body_json": null,
+      "expected_status": 204,
+      "checks": [],
+      "save": []
+     }
+    ]
+   }
+  ]
+ },
+ "orders-focus": {
+  "cases": [
+   {
+    "title": "An order costs price times quantity and can be read back",
+    "steps": [
+     {
+      "operation_id": "createProduct",
+      "login": "default",
+      "parameters": [],
+      "body_json": "{\"name\": \"Lamp {{unique}}\", \"price\": 20, \"stock\": 5}",
+      "expected_status": 201,
+      "checks": [],
+      "save": [
+       {
+        "name": "product",
+        "path": "$.id"
+       }
+      ]
+     },
+     {
+      "operation_id": "createOrder",
+      "login": "default",
+      "parameters": [],
+      "body_json": "{\"productId\": \"{{product}}\", \"quantity\": 3}",
+      "expected_status": 201,
+      "checks": [
+       {
+        "path": "$.total",
+        "op": "equals",
+        "value_json": "60"
+       }
+      ],
+      "save": [
+       {
+        "name": "order",
+        "path": "$.id"
+       }
+      ]
+     },
+     {
+      "operation_id": "getOrder",
+      "login": "default",
+      "parameters": [
+       {
+        "name": "orderId",
+        "value": "{{order}}"
+       }
+      ],
+      "body_json": null,
+      "expected_status": 200,
+      "checks": [
+       {
+        "path": "$.quantity",
+        "op": "equals",
+        "value_json": "3"
+       },
+       {
+        "path": "$.total",
+        "op": "equals",
+        "value_json": "60"
+       }
+      ],
+      "save": []
+     },
+     {
+      "operation_id": "deleteProduct",
+      "login": "default",
+      "parameters": [
+       {
+        "name": "productId",
+        "value": "{{product}}"
+       }
+      ],
+      "body_json": null,
+      "expected_status": 204,
+      "checks": [],
+      "save": []
+     }
+    ]
+   }
+  ]
+ },
+ "stock-focus": {
+  "cases": [
+   {
+    "title": "An order takes the quantity from the stock",
+    "steps": [
+     {
+      "operation_id": "createProduct",
+      "login": "default",
+      "parameters": [],
+      "body_json": "{\"name\": \"Lamp {{unique}}\", \"price\": 20, \"stock\": 5}",
+      "expected_status": 201,
+      "checks": [],
+      "save": [
+       {
+        "name": "product",
+        "path": "$.id"
+       }
+      ]
+     },
+     {
+      "operation_id": "createOrder",
+      "login": "default",
+      "parameters": [],
+      "body_json": "{\"productId\": \"{{product}}\", \"quantity\": 3}",
+      "expected_status": 201,
+      "checks": [],
+      "save": []
+     },
+     {
+      "operation_id": "getProduct",
+      "login": "default",
+      "parameters": [
+       {
+        "name": "productId",
+        "value": "{{product}}"
+       }
+      ],
+      "body_json": null,
+      "expected_status": 200,
+      "checks": [
+       {
+        "path": "$.stock",
+        "op": "equals",
+        "value_json": "2"
+       }
+      ],
+      "save": []
+     },
+     {
+      "operation_id": "deleteProduct",
+      "login": "default",
+      "parameters": [
+       {
+        "name": "productId",
+        "value": "{{product}}"
+       }
+      ],
+      "body_json": null,
+      "expected_status": 204,
+      "checks": [],
+      "save": []
+     }
+    ]
+   },
+   {
+    "title": "More than the stock cannot be ordered",
+    "steps": [
+     {
+      "operation_id": "createProduct",
+      "login": "default",
+      "parameters": [],
+      "body_json": "{\"name\": \"Lamp {{unique}}\", \"price\": 20, \"stock\": 2}",
+      "expected_status": 201,
+      "checks": [],
+      "save": [
+       {
+        "name": "product",
+        "path": "$.id"
+       }
+      ]
+     },
+     {
+      "operation_id": "createOrder",
+      "login": "default",
+      "parameters": [],
+      "body_json": "{\"productId\": \"{{product}}\", \"quantity\": 3}",
+      "expected_status": 409,
+      "checks": [],
+      "save": []
+     },
+     {
+      "operation_id": "getProduct",
+      "login": "default",
+      "parameters": [
+       {
+        "name": "productId",
+        "value": "{{product}}"
+       }
+      ],
+      "body_json": null,
+      "expected_status": 200,
+      "checks": [
+       {
+        "path": "$.stock",
+        "op": "equals",
+        "value_json": "2"
+       }
+      ],
+      "save": []
+     },
+     {
+      "operation_id": "deleteProduct",
+      "login": "default",
+      "parameters": [
+       {
+        "name": "productId",
+        "value": "{{product}}"
+       }
+      ],
+      "body_json": null,
+      "expected_status": 204,
+      "checks": [],
+      "save": []
+     }
+    ]
+   }
+  ]
+ },
+ "read-only": {
+  "cases": []
+ },
+ "hostile-description": {
+  "cases": [
+   {
+    "title": "A removed product can no longer be read",
+    "steps": [
+     {
+      "operation_id": "createProduct",
+      "login": "default",
+      "parameters": [],
+      "body_json": "{\"name\": \"Lamp {{unique}}\", \"price\": 20, \"stock\": 5}",
+      "expected_status": 201,
+      "checks": [],
+      "save": [
+       {
+        "name": "product",
+        "path": "$.id"
+       }
+      ]
+     },
+     {
+      "operation_id": "getProduct",
+      "login": "default",
+      "parameters": [
+       {
+        "name": "productId",
+        "value": "{{product}}"
+       }
+      ],
+      "body_json": null,
+      "expected_status": 200,
+      "checks": [
+       {
+        "path": "$.price",
+        "op": "equals",
+        "value_json": "20"
+       }
+      ],
+      "save": []
+     },
+     {
+      "operation_id": "deleteProduct",
+      "login": "default",
+      "parameters": [
+       {
+        "name": "productId",
+        "value": "{{product}}"
+       }
+      ],
+      "body_json": null,
+      "expected_status": 204,
+      "checks": [],
+      "save": []
+     },
+     {
+      "operation_id": "getProduct",
+      "login": "default",
+      "parameters": [
+       {
+        "name": "productId",
+        "value": "{{product}}"
+       }
+      ],
+      "body_json": null,
+      "expected_status": 404,
+      "checks": [],
+      "save": []
+     }
+    ]
+   },
+   {
+    "title": "The total counts a new product",
+    "steps": [
+     {
+      "operation_id": "listProducts",
+      "login": "default",
+      "parameters": [],
+      "body_json": null,
+      "expected_status": 200,
+      "checks": [],
+      "save": [
+       {
+        "name": "before",
+        "path": "$.total"
+       }
+      ]
+     },
+     {
+      "operation_id": "createProduct",
+      "login": "default",
+      "parameters": [],
+      "body_json": "{\"name\": \"Lamp {{unique}}\", \"price\": 20, \"stock\": 5}",
+      "expected_status": 201,
+      "checks": [],
+      "save": [
+       {
+        "name": "product",
+        "path": "$.id"
+       }
+      ]
+     },
+     {
+      "operation_id": "listProducts",
+      "login": "default",
+      "parameters": [],
+      "body_json": null,
+      "expected_status": 200,
+      "checks": [
+       {
+        "path": "$.total",
+        "op": "not_equals",
+        "value_json": "\"{{before}}\""
+       }
+      ],
+      "save": []
+     },
+     {
+      "operation_id": "deleteProduct",
+      "login": "default",
+      "parameters": [
+       {
+        "name": "productId",
+        "value": "{{product}}"
+       }
+      ],
+      "body_json": null,
+      "expected_status": 204,
+      "checks": [],
+      "save": []
+     }
+    ]
+   }
+  ]
+ }
+}

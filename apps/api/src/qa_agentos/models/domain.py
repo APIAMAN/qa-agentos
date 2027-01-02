@@ -448,6 +448,85 @@ class TestCaseResult(Base):
     repairs: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
+class ApiSpec(Base):
+    """One version of an API description. Never changed or deleted: runs refer to it."""
+
+    __tablename__ = "api_specs"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    #: Counts up from 1 for each name.
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    api_version: Mapped[str] = mapped_column(String(100), nullable=False)
+    openapi_version: Mapped[str] = mapped_column(String(50), nullable=False)
+    #: SHA-256 of the uploaded text.
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    #: ``ApiDescription`` (modules/api_specs/openapi.py) without its operations and schemas.
+    definition: Mapped[Dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    #: Can be large: load it explicitly.
+    schemas: Mapped[Dict[str, Any]] = mapped_column(JSONB, nullable=False, deferred=True)
+    operation_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_by: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    __table_args__ = (UniqueConstraint("project_id", "name", "version", name="uq_api_specs_project_id_name_version"),)
+
+
+class ApiOperation(Base):
+    """One operation (method and path) of an API description."""
+
+    __tablename__ = "api_operations"
+
+    spec_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("api_specs.id", ondelete="CASCADE"), primary_key=True
+    )
+    operation_id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    #: Order in the document, from 1.
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    method: Mapped[str] = mapped_column(String(10), nullable=False)
+    path: Mapped[str] = mapped_column(String(500), nullable=False)
+    summary: Mapped[str] = mapped_column(Text, nullable=False)
+    #: ``Operation`` (modules/api_specs/openapi.py).
+    definition: Mapped[Dict[str, Any]] = mapped_column(JSONB, nullable=False)
+
+
+class TestSuite(Base):
+    """One version of a saved test plan. Never changed: running it again sends the same requests."""
+
+    __test__ = False  # not a pytest class
+    __tablename__ = "test_suites"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    #: Counts up from 1 for each name.
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    engine: Mapped[str] = mapped_column(String(32), nullable=False)
+    #: ``TestPlan`` of the execution contracts, exactly as it ran in ``source_run_id``. Load it explicitly.
+    plan: Mapped[Dict[str, Any]] = mapped_column(JSONB, nullable=False, deferred=True)
+    plan_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    case_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    #: Where the plan ran first. The default target; no foreign key, like ``TestExecution.target_id``.
+    target_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    source_run_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("runs.id", ondelete="SET NULL"), nullable=True
+    )
+    created_by: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    __table_args__ = (UniqueConstraint("project_id", "name", "version", name="uq_test_suites_project_id_name_version"),)
+
+
 class Artifact(Base):
     __tablename__ = "artifacts"
 

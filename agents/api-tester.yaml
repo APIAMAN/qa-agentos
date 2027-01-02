@@ -1,0 +1,109 @@
+slug: api-tester
+name: API Tester
+description: >
+  Tests an HTTP API against its OpenAPI description. Code writes the routine cases and decides the verdict;
+  the model adds cases that need an understanding of the API. Tests that may change data need an approval.
+kind: api_test
+version: 1.0.0
+status: active
+prompt_file: prompts/api-tester/1.0.0.md
+
+parameters:
+  temperature: 0.0
+  max_repairs: 2
+  max_steps: 10
+  max_output_tokens: 8192
+
+permissions: []
+
+allowed_tools: []
+
+model_requirements:
+  planner:
+    capabilities:
+      - reasoning
+      - json
+    min_context_window: 100000
+    structured_output: true
+
+input_schema:
+  $schema: "https://json-schema.org/draft/2020-12/schema"
+  title: ApiTesterInput
+  type: object
+  required:
+    - target_id
+  # Plan from a description, or run a saved suite without a model.
+  oneOf:
+    - required: [api_spec_id]
+    - required: [suite_id]
+  properties:
+    target_id:
+      title: Test target
+      type: string
+      format: uuid
+      description: Where the tests run.
+    api_spec_id:
+      title: API description
+      type: string
+      format: uuid
+      description: The version of the API description to test against.
+    suite_id:
+      title: Saved suite
+      type: string
+      format: uuid
+      description: A saved test suite to run again.
+    operations:
+      title: Operations
+      type: array
+      maxItems: 500
+      uniqueItems: true
+      items:
+        type: string
+        maxLength: 100
+      description: Which operations to test. Default is all of them.
+    instructions:
+      title: Focus
+      type: string
+      maxLength: 4000
+      description: What the tests should focus on. It is stored and sent to the model, so never put passwords here.
+    base_url:
+      title: Address of the API
+      type: string
+      maxLength: 1000
+      description: Address of the API on the target, if it cannot be taken from the description.
+    credentials:
+      title: Logins
+      type: object
+      maxProperties: 20
+      additionalProperties:
+        type: string
+        maxLength: 128
+      description: 'Which credential to use for a login method, if several fit. For example {"shopLogin": "admin"}.'
+    token_url:
+      title: Token address
+      type: string
+      maxLength: 1000
+      description: Where to get OAuth tokens, if it differs from the description.
+  additionalProperties: false
+  # Order of the fields in the console: the database does not keep the order of `properties`.
+  x-order: [target_id, api_spec_id, suite_id, operations, instructions, base_url, credentials, token_url]
+
+output_schema:
+  $schema: "https://json-schema.org/draft/2020-12/schema"
+  title: TestRunReport
+  type: object
+  required:
+    - verdict
+    - summary
+    - counts
+    - cases
+  properties:
+    verdict:
+      type: string
+      enum: [passed, failed, inconclusive]
+    summary:
+      type: string
+    counts:
+      type: object
+    cases:
+      type: array

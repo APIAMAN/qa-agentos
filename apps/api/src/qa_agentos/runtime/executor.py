@@ -53,7 +53,14 @@ from qa_agentos.runtime.graph.builder import build_generic_react_graph
 from qa_agentos.runtime.graph.checkpointer import fenced_checkpointer
 from qa_agentos.runtime.graph.state import AgentState
 from qa_agentos.runtime.guard import RunGuard, RunStoppedError
-from qa_agentos.runtime.testruns import ENGINE_BY_KIND, TargetStore, TestEngine, TestRunContext, build_test_run_graph
+from qa_agentos.runtime.testruns import (
+    ENGINE_BY_KIND,
+    EngineInputError,
+    TargetStore,
+    TestEngine,
+    TestRunContext,
+    build_test_run_graph,
+)
 from qa_agentos.runtime.tools.dispatcher import ToolCallable, ToolDispatcher
 from qa_agentos.runtime.tools.errors import ToolInterruptedError
 
@@ -430,6 +437,14 @@ class RunExecutor:
             # Durable before LangGraph checkpoints this superstep: history never lags the checkpoint.
             await commit_and_publish(self.session)
 
+        input_payload: Mapping[str, Any] = run.input_payload
+        if test_engine is not None:
+            try:
+                bound = await test_engine.bind(self.session, run.project_id, run.input_payload)
+            except EngineInputError as exc:
+                return await self._fail(state_mgr, run, exc.code, str(exc))
+            test_engine, input_payload = bound.engine, bound.input_payload
+
         # 6. Build and compile graph
         dispatcher = ToolDispatcher(
             self.session, custom_implementations=self.tool_implementations, commit_on_record=True
@@ -500,7 +515,7 @@ class RunExecutor:
                     "agent_version_id": str(agent_version.id),
                     "agent_version": agent_version.version,
                     "prompt_template": agent_version.prompt_template,
-                    "input_payload": run.input_payload,
+                    "input_payload": input_payload,
                     "output_schema": agent_version.output_schema,
                     "parameters": agent_version.parameters,
                     "permissions": agent_version.permissions,

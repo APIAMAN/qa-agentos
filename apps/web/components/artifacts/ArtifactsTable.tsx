@@ -93,7 +93,10 @@ export function ArtifactsTable({ artifacts, showRun = false }: { artifacts: Arti
                 </p>
               </Td>
               <Td className="hidden sm:table-cell">
-                <Badge>{a.artifact_type}</Badge>
+                <span className="flex gap-1">
+                  <Badge>{a.artifact_type}</Badge>
+                  {a.sensitive && <Badge tone="warning">Sensitive</Badge>}
+                </span>
               </Td>
               {showRun && (
                 <Td className="hidden md:table-cell">
@@ -144,6 +147,11 @@ export function ArtifactsTable({ artifacts, showRun = false }: { artifacts: Arti
           )
         }
       >
+        {preview?.sensitive && (
+          <div className="pb-4">
+            <Alert tone="warning">This file holds recorded requests and responses. Passwords and tokens are removed, but it may contain customer data.</Alert>
+          </div>
+        )}
         {preview && <Preview artifact={preview} />}
       </Dialog>
     </>

@@ -9,11 +9,13 @@ export function isTerminal(status: string): boolean {
 
 /** One line that tells runs of the same agent apart. */
 export function describeInput(input: Record<string, unknown>): string {
-  for (const key of ["requirements", "context"]) {
+  for (const key of ["requirements", "context", "instructions"]) {
     const value = input[key];
     if (typeof value === "string" && value.trim()) return value;
   }
   if (typeof input.log_artifact_id === "string") return `Log ${input.log_artifact_id.slice(0, 8)}`;
+  if (typeof input.suite_id === "string") return `Saved suite ${input.suite_id.slice(0, 8)}`;
+  if (typeof input.api_spec_id === "string") return `API description ${input.api_spec_id.slice(0, 8)}`;
   return JSON.stringify(input);
 }
 

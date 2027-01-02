@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, Bot, Bug, CheckSquare, ChevronDown, Cpu, LayoutDashboard, LogOut, Menu, Package, Settings } from "lucide-react";
+import { Activity, Bot, Bug, CheckSquare, ChevronDown, Cpu, Crosshair, FileCode2, LayoutDashboard, ListChecks, LogOut, Menu, Package, Settings } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthContext";
 import { useApiHealth } from "@/components/layout/useApiHealth";
 import { Button, IconButton } from "@/components/ui/Button";
@@ -22,6 +22,14 @@ const NAV_GROUPS = [
       { name: "Runs", href: "/runs", icon: Activity },
       { name: "Bugs", href: "/bugs", icon: Bug },
       { name: "Approvals", href: "/approvals", icon: CheckSquare },
+    ],
+  },
+  {
+    label: "API testing",
+    items: [
+      { name: "Test targets", href: "/targets", icon: Crosshair },
+      { name: "API descriptions", href: "/api-specs", icon: FileCode2 },
+      { name: "Test suites", href: "/test-suites", icon: ListChecks },
     ],
   },
   {

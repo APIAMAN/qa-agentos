@@ -54,7 +54,7 @@ export interface Run {
   error_code: string | null;
   error_message: string | null;
   error: Record<string, unknown> | null;
-  resolved_agent: { slug?: string; version?: string; prompt_hash?: string } | null;
+  resolved_agent: { slug?: string; kind?: string; version?: string; prompt_hash?: string } | null;
   resolved_models: Record<string, ResolvedModel>;
   tokens_input: number;
   tokens_output: number;
@@ -95,6 +95,8 @@ export interface Artifact {
   created_at: string;
   download_url: string | null;
   run_status: string | null;
+  /** May contain customer data, e.g. recorded requests and responses. */
+  sensitive?: boolean;
 }
 
 export interface RunStep {
@@ -129,6 +131,10 @@ export interface JsonSchema {
   items?: JsonSchema;
   properties?: Record<string, JsonSchema>;
   required?: string[];
+  /** Alternatives: the input needs the fields of exactly one. */
+  oneOf?: { required?: string[] }[];
+  /** Names of `properties` in the order a form shows them; the others follow. */
+  "x-order"?: string[];
 }
 
 export interface ModelRequirement {
@@ -262,4 +268,97 @@ export interface ReportVersion {
   report_url: string;
   json_artifact: { id: string; href: string } | null;
   html_artifact: { id: string; href: string } | null;
+}
+
+export interface Target {
+  id: string;
+  name: string;
+  environment: string;
+  description: string | null;
+  allowed_origins: string[];
+  allowed_methods: string[];
+  allow_private_network: boolean;
+  allow_state_changes: boolean;
+  limits: Record<string, number>;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+/** The API never returns the secret values. */
+export interface Credential {
+  id: string;
+  name: string;
+  kind: string;
+  origins: string[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ApiSpec {
+  id: string;
+  name: string;
+  version: number;
+  title: string;
+  api_version: string;
+  openapi_version: string;
+  operation_count: number;
+  servers: string[];
+  security_schemes: string[];
+  warnings: string[];
+  created_at: string;
+}
+
+export interface ApiOperation {
+  operation_id: string;
+  method: string;
+  path: string;
+  summary: string;
+  security: { scheme: string }[][];
+  /** Why requests to it cannot be built; empty if they can. */
+  unsupported: string[];
+}
+
+export interface TestSuite {
+  id: string;
+  name: string;
+  version: number;
+  engine: string;
+  case_count: number;
+  target_id: string;
+  source_run_id: string | null;
+  created_at: string;
+}
+
+export interface TestSuiteDetail extends TestSuite {
+  cases: { case_id: string; description: string }[];
+}
+
+export interface TestExecution {
+  id: string;
+  attempt: number;
+  target_name: string;
+  status: string;
+  verdict: string | null;
+  error: { code?: string; message?: string } | null;
+  started_at: string;
+  finished_at: string | null;
+  counts: Record<string, number>;
+}
+
+export interface TestCaseResult {
+  case_id: string;
+  position: number;
+  title: string;
+  status: string;
+  duration_ms: number | null;
+  failure: { category?: string; message?: string } | null;
+  assertions: { assertion_id: string; passed: boolean; message?: string | null }[];
+  retries: number;
+}
+
+export interface TestResults extends Page<TestCaseResult> {
+  /** Oldest first; `items` are the cases of the last one. */
+  executions: TestExecution[];
+  notes: string[];
 }

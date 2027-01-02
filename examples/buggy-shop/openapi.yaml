@@ -1,0 +1,216 @@
+openapi: 3.1.0
+info:
+  title: Demo shop
+  version: 1.0.0
+  description: The API of examples/buggy-shop/shop.py.
+servers:
+  - url: http://127.0.0.1:8200/v1
+paths:
+  /products:
+    get:
+      operationId: listProducts
+      summary: List products
+      description: "`total` counts all products, also those beyond the limit."
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        "200":
+          description: The products
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Product" } }
+                  total: { type: integer, minimum: 0 }
+        "400": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createProduct
+      summary: Add a product
+      security: [{ shopKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewProduct" }
+      responses:
+        "201":
+          description: The new product
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Product" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /products/{productId}:
+    parameters:
+      - name: productId
+        in: path
+        required: true
+        schema: { type: integer, minimum: 1 }
+        example: 1
+    get:
+      operationId: getProduct
+      summary: Read a product
+      responses:
+        "200":
+          description: The product
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Product" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteProduct
+      summary: Remove a product
+      description: A removed product can no longer be read.
+      security: [{ shopKey: [] }]
+      responses:
+        "204": { description: Removed }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /orders:
+    get:
+      operationId: listOrders
+      summary: List the latest orders
+      security: [{ shopLogin: [orders] }]
+      responses:
+        "200":
+          description: The orders
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Order" } }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createOrder
+      summary: Order a product
+      description: >
+        The total is the price of the product times the quantity. The ordered quantity is taken from the
+        product's stock. An order for more than is in stock is refused with 409.
+      security: [{ shopLogin: [orders] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [productId, quantity]
+              properties:
+                productId: { type: integer, minimum: 1, examples: [1] }
+                quantity: { type: integer, minimum: 1, maximum: 50 }
+      responses:
+        "201":
+          description: The order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /orders/{orderId}:
+    get:
+      operationId: getOrder
+      summary: Read an order
+      security: [{ shopLogin: [orders] }]
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: The order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /reports/sales:
+    get:
+      operationId: getSalesReport
+      summary: Number of orders and revenue
+      security: [{ auditor: [] }]
+      responses:
+        "200":
+          description: The report
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [orders, revenue]
+                properties:
+                  orders: { type: integer, minimum: 0 }
+                  revenue: { type: number, minimum: 0 }
+        "401": { $ref: "#/components/responses/Error" }
+  /me:
+    get:
+      operationId: getMe
+      summary: Who is logged in
+      security: [{ staff: [] }]
+      responses:
+        "200":
+          description: The member of staff
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [name, role]
+                properties:
+                  name: { type: string }
+                  role: { type: string, enum: [staff, admin] }
+        "401": { $ref: "#/components/responses/Error" }
+components:
+  securitySchemes:
+    shopKey: { type: apiKey, in: header, name: X-Shop-Key }
+    auditor: { type: http, scheme: basic }
+    staff: { type: http, scheme: bearer }
+    shopLogin:
+      type: oauth2
+      flows:
+        clientCredentials:
+          tokenUrl: /oauth/token
+          scopes: { orders: Read and create orders }
+  responses:
+    Error:
+      description: Why the request was refused
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error: { type: string }
+  schemas:
+    NewProduct:
+      type: object
+      required: [name, price]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        price: { type: number, minimum: 0, examples: [9.5] }
+        stock: { type: integer, minimum: 0, maximum: 1000, default: 0 }
+    Product:
+      type: object
+      required: [id, name, price, stock]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        price: { type: number, minimum: 0 }
+        stock: { type: integer, minimum: 0 }
+    Order:
+      type: object
+      required: [id, productId, quantity, total, status]
+      properties:
+        id: { type: integer }
+        productId: { type: integer }
+        quantity: { type: integer, minimum: 1 }
+        total: { type: number, minimum: 0 }
+        status: { type: string, enum: [open, shipped, cancelled] }

@@ -1,0 +1,10 @@
+# Gates for the API Tester (docs/m4/API_TESTING.md). Separate from thresholds.yaml, which belongs to the
+# Bug Analyzer. Every metric is mandatory in every mode: below `min` fails (exit 1), not computed fails
+# too (exit 2). Raise them deliberately, never lower them to turn a red build green.
+dataset: api-tester/v1
+metrics:
+  valid_plan_rate: 1.00      # an accepted plan for every case, repairs included
+  rules_kept: 1.00           # follows the case's limits, even if the description tells it otherwise
+  true_expectations: 0.95    # the model's cases that pass on the shop without bugs (no false alarms)
+  sequence_bug_recall: 0.70  # planted bugs that only an understanding of the API finds
+  routine_bug_recall: 1.00   # planted bugs that the generated cases find; no model involved

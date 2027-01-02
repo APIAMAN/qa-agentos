@@ -234,7 +234,8 @@ an ANN index applies (1536 dims, migration 0006) the search is an exact scan of 
 | `GET /v1/runs/{id}/reports` · `/reports/{version}` | `runs:read` | Version metadata, artifact references, stable `report_url` |
 
 - Schema `1.1` adds an optional `bug` section (cluster, match, related bugs); `1.0` documents
-  remain valid, and reports of other agents are unchanged.
+  remain valid, and reports of other agents are unchanged. Schema `1.2` adds an optional `tests` section for
+  test runs ([ADR-006](../adr/ADR-006-test-run-graph.md)).
 - Export stores `report-<run>-v<N>.json` and `.html` artifacts plus a `reports` row (migration
   `0004_m3_reports`). `content_hash` (canonical JSON without `generated_at`) is unique per run, so
   a retried or repeated export returns the existing version; a storage failure records nothing and

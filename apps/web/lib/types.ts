@@ -217,7 +217,8 @@ export interface RunReport {
   run: {
     id: string;
     status: string;
-    verdict: "succeeded" | "failed" | "cancelled" | "incomplete";
+    /** The run's status, or what its tests found if they were carried out. */
+    verdict: "succeeded" | "failed" | "cancelled" | "incomplete" | "passed" | "inconclusive";
     is_final: boolean;
     agent: { slug: string | null; name: string | null; version: string | null };
     attempt_count: number;

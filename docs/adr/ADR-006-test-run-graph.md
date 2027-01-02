@@ -38,6 +38,13 @@ prepare -> plan (model) -> check_plan -> approval_gate -> execute -> verdict -> 
 A run **succeeds** when the tests were carried out, whatever they found. The verdict (`passed`, `failed`
 or `inconclusive`) is in the output (`TestRunReport`). `passed` needs every planned case to have passed.
 
+**Results are also stored in tables** (`test_executions`, `test_case_results`, migration `0009`), one execution per
+start of the tests, in the same transaction as the run step. Recovery uses only the run step. Planned cases are
+`pending` until an outcome is reported. A crashed or cancelled execution never reports one, so its row stays `running`
+and readers show it as `interrupted`. `GET /v1/runs/{id}/test-results` (`runs:read`) returns every execution and the
+cases of the latest one. Run reports have a `tests` section since schema `1.2`. If the run succeeded, the headline
+verdict (`run.verdict`) is what the tests found; `run.status` still says how the run ended.
+
 ## Consequences
 - **Pros:** nothing runs unapproved or twice without a decision in code; both engines share recovery,
   cancellation and approval; the graph is tested with a fake engine.

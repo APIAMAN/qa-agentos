@@ -39,7 +39,7 @@ from qa_agentos.runtime.events import RunSupersededError, utc_now
 from qa_agentos.runtime.graph.nodes import finalize_node, generate_node, prepare_node
 from qa_agentos.runtime.graph.state import AgentState
 from qa_agentos.runtime.guard import RunGuard, RunStoppedError
-from qa_agentos.runtime.testruns.approval import approval_text, require_approval
+from qa_agentos.runtime.testruns.approval import approval_text, one_line, require_approval
 from qa_agentos.runtime.testruns.engine import (
     CredentialsUnavailableError,
     EngineFailedError,
@@ -298,7 +298,15 @@ async def execute(state: TestRunState, config: RunnableConfig) -> Dict[str, Any]
             else None
         ),
     )
-    step = await start_execution(ctx.session, ctx.run, request, payload_hash, step_number)
+    step = await start_execution(
+        ctx.session,
+        ctx.run,
+        request,
+        payload_hash,
+        step_number,
+        target_name=current.name,
+        titles={case_id: one_line(ctx.engine.describe_case(checked, case_id)) for case_id in checked.case_ids},
+    )
     crashed: Optional[str] = None
     try:
         result = redact_result(await ctx.guard(ctx.engine.execute(request), timeout=timeout), request)

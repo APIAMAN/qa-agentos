@@ -87,7 +87,7 @@ async def test_bug_section_end_to_end(pg_client: AsyncClient, pg_session: AsyncS
     assert res.status_code == 200, res.text
     report = res.json()
     validate_report(report)
-    assert report["schema_version"] == "1.1"
+    assert report["schema_version"] == "1.2" and "tests" not in report
     bug = report["bug"]
     assert bug["severity"] == "high" and bug["grounded"] is True and bug["is_duplicate"] is False
     assert bug["signature"] == "sig_dd2c7bf3d83e9dea" and bug["cluster"]["report_count"] == 1

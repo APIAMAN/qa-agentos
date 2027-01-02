@@ -39,6 +39,8 @@ from qa_agentos.modules.artifacts.service import ArtifactsService
 from qa_agentos.modules.auth.schemas import Identity
 from qa_agentos.modules.reports.html import render_report_html
 from qa_agentos.modules.runs.service import RunsService
+from qa_agentos.modules.test_results.schemas import ExecutionView
+from qa_agentos.modules.test_results.service import load_cases, load_executions
 from qa_agentos.runtime.events import TERMINAL_STATUSES, commit_and_publish
 from qa_agentos.runtime.storage import get_storage_client
 from qa_agentos.runtime.tools.builtin.logparse import redact_secrets
@@ -48,7 +50,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = structlog.get_logger(__name__)
 
-REPORT_SCHEMA_VERSION = "1.1"  # 1.1: optional "bug" section
+REPORT_SCHEMA_VERSION = "1.2"  # 1.1: optional "bug" section; 1.2: optional "tests" section
 RELATED_BUGS_LIMIT = 10
 _SCHEMA_PATH = Path(__file__).with_name("report.schema.json")
 
@@ -299,6 +301,13 @@ class ReportsService:
         if bug is not None:
             report["bug"] = bug
 
+        executions = await load_executions(db, run)
+        if executions:
+            report["tests"] = await _tests_section(db, executions)
+            if run.status == "succeeded" and executions[-1].verdict:
+                # The run only says that the tests were carried out. What matters is what they found.
+                report["run"]["verdict"] = executions[-1].verdict
+
         try:
             validate_report(report)
         except jsonschema.ValidationError as exc:
@@ -458,6 +467,26 @@ async def _embeddable_artifact_content(db: AsyncSession, artifacts: List[Dict[st
             logger.warning("Could not embed artifact in report", artifact_id=art["id"], error=type(exc).__name__)
             out[art["id"]] = "[content unavailable]"
     return out
+
+
+async def _tests_section(db: AsyncSession, executions: List[ExecutionView]) -> Dict[str, Any]:
+    """Results of the run's latest test execution."""
+    latest = executions[-1]
+    cases, _ = await load_cases(db, latest.id)
+    return {
+        "verdict": latest.verdict,
+        "execution_id": str(latest.id),
+        "execution_count": len(executions),
+        "attempt": latest.attempt,
+        "engine": latest.engine,
+        "target": {"id": str(latest.target_id), "name": latest.target_name},
+        "status": latest.status,
+        "error": latest.error,
+        "started_at": _ts(latest.started_at),
+        "finished_at": _ts(latest.finished_at),
+        "counts": latest.counts,
+        "cases": [case.model_dump(mode="json") for case in cases],
+    }
 
 
 async def _bug_section(db: AsyncSession, run_id: uuid.UUID, project_id: uuid.UUID) -> Optional[Dict[str, Any]]:

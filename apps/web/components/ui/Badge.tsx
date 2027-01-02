@@ -34,9 +34,11 @@ const STATUS: Record<string, { label: string; tone: Tone }> = {
   pending: { label: "Pending", tone: "warning" },
   approved: { label: "Approved", tone: "success" },
   rejected: { label: "Rejected", tone: "danger" },
+  passed: { label: "Passed", tone: "success" },
+  inconclusive: { label: "Inconclusive", tone: "warning" },
 };
 
-/** Run, step and approval statuses. An unknown status is shown as the API sent it. */
+/** Run, step and approval statuses, and test verdicts. An unknown status is shown as the API sent it. */
 export function StatusBadge({ status }: { status: string }) {
   const known = STATUS[status];
   return <Badge tone={known?.tone}>{known?.label ?? status}</Badge>;

@@ -126,6 +126,22 @@ class ToolExecutionFailedError(ToolError):
         )
 
 
+class ToolInterruptedError(ToolError):
+    """An earlier attempt started this tool and never finished, and the tool is not safe to repeat.
+
+    Nobody knows whether its side effect happened, so the run must fail instead of letting the model
+    request the tool again.
+    """
+
+    def __init__(self, message: str, details: Optional[Any] = None) -> None:
+        super().__init__(
+            status_code=status.HTTP_409_CONFLICT,
+            code="TOOL_INTERRUPTED",
+            message=message,
+            details=details,
+        )
+
+
 class ToolStepConflictError(ToolError):
     """Raised when attempting to reuse a completed run step with conflicting input data."""
 

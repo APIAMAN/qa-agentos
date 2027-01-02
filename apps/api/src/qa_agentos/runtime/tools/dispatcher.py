@@ -2,8 +2,8 @@
 
 Executes the pipeline:
 Resolve tool -> check agent allowlist -> validate input -> enforce permissions ->
-enforce timeout/retry policy -> execute approved implementation -> validate output ->
-persist execution step.
+enforce timeout/retry policy -> persist started step -> execute approved implementation ->
+validate output -> persist outcome.
 """
 
 from __future__ import annotations
@@ -19,9 +19,12 @@ from typing import Any, Awaitable, Callable, Mapping, Optional, Sequence
 import jsonschema
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import flag_modified
 from structlog import get_logger
 
 from qa_agentos.models.domain import AgentVersion, RunStep, ToolDefinition
+from qa_agentos.runtime.events import commit_and_publish, queue_run_event
+from qa_agentos.runtime.pubsub import RunEventPayload
 from qa_agentos.runtime.tools.builtin.logparse import log_parse
 from qa_agentos.runtime.tools.builtin.util import echo
 from qa_agentos.runtime.tools.errors import (
@@ -29,6 +32,7 @@ from qa_agentos.runtime.tools.errors import (
     ToolExecutionFailedError,
     ToolImplementationUnsupportedError,
     ToolInputInvalidError,
+    ToolInterruptedError,
     ToolNotAllowedError,
     ToolNotFoundError,
     ToolOutputInvalidError,
@@ -106,8 +110,8 @@ class ToolDispatcher:
         commit_on_record: bool = False,
     ) -> None:
         self._session = session
-        # When True, each recorded step is committed immediately so a crash after a tool's
-        # side effect cannot lose the record that prevents re-executing it on recovery.
+        # When True, each step is committed (and its live event published) before the tool starts and
+        # again when it ends, so a crash cannot lose the record that prevents repeating a side effect.
         self._commit_on_record = commit_on_record
         self._implementations = dict(APPROVED_BUILTIN_TOOLS)
         if custom_implementations:
@@ -267,6 +271,8 @@ class ToolDispatcher:
         - Within the same attempt, a matching failed step re-raises its failure and a
           different tool/input at the same step number is a conflict.
         - A step that failed in an earlier attempt is executed again (that is the retry).
+        - A step that an earlier attempt started and never finished is executed again only if the
+          tool is idempotent (see ``_refuse_if_interrupted``).
         """
         stmt = (
             select(RunStep)
@@ -322,6 +328,72 @@ class ToolDispatcher:
             },
         )
 
+    async def _refuse_if_interrupted(self, tool: ToolDefinition, context: ToolExecutionContext) -> None:
+        """Refuse a non-idempotent tool that an earlier attempt of this run started and never finished.
+
+        The whole run is checked, not only this step number: without a usable checkpoint the graph
+        starts over and may request the tool at another step.
+        """
+        if tool.idempotent:
+            return
+        stmt = (
+            select(RunStep.step_number, RunStep.attempt)
+            .where(
+                RunStep.run_id == context.run_id,
+                RunStep.attempt < context.attempt,
+                RunStep.node == f"tool:{tool.name}@{tool.version}",
+                RunStep.status == "running",
+            )
+            .limit(1)
+        )
+        row = (await self._session.execute(stmt)).first()
+        if row is not None:
+            raise ToolInterruptedError(
+                f"Tool '{tool.name}' was started by attempt {row.attempt} and never finished. It is not safe to "
+                "repeat, so its outcome is unknown.",
+                details={"step_number": row.step_number, "attempt": row.attempt},
+            )
+
+    async def _start_step(
+        self, context: ToolExecutionContext, tool: ToolDefinition, input_data: Mapping[str, Any]
+    ) -> RunStep:
+        """Record that the tool is about to run, before it can have any side effect."""
+        step = RunStep(
+            id=uuid.uuid4(),
+            run_id=context.run_id,
+            step_number=context.step_number,
+            step_type="tool_call",
+            node=f"tool:{tool.name}@{tool.version}",
+            attempt=context.attempt,
+            input_data=dict(input_data),
+            status="running",
+        )
+        self._session.add(step)
+        await self._save_step(step, context, "step.started")
+        return step
+
+    async def _save_step(self, step: RunStep, context: ToolExecutionContext, event: str) -> None:
+        await self._session.flush()
+        queue_run_event(
+            self._session,
+            RunEventPayload(
+                event=event,
+                run_id=str(context.run_id),
+                project_id=str(context.project_id),
+                timestamp=(step.finished_at or datetime.now(timezone.utc)).isoformat(),
+                data={
+                    "step_id": str(step.id),
+                    "step_number": step.step_number,
+                    "step_type": step.step_type,
+                    "node": step.node,
+                    "status": step.status,
+                    "attempt": step.attempt,
+                },
+            ),
+        )
+        if self._commit_on_record:
+            await commit_and_publish(self._session)
+
     async def _record_step(
         self,
         context: ToolExecutionContext,
@@ -333,26 +405,28 @@ class ToolDispatcher:
         attempt: int,
         latency_ms: int,
         error_val: Optional[dict[str, Any]] = None,
+        started: Optional[RunStep] = None,
     ) -> RunStep:
-        """Persist an auditable RunStep row in the database."""
-        node = f"tool:{tool_name}@{tool_version}"
-        step = RunStep(
-            run_id=context.run_id,
-            step_number=context.step_number,
-            step_type="tool_call",
-            node=node,
-            attempt=context.attempt,
-            input_data=dict(input_data),
-            output_data=output_data,
-            status=status_val,
-            latency_ms=latency_ms,
-            error=error_val,
-            finished_at=datetime.now(timezone.utc),
-        )
-        self._session.add(step)
-        await self._session.flush()
-        if self._commit_on_record:
-            await self._session.commit()
+        """Persist the outcome of a tool call on its started step, or as a new step if it never started."""
+        step = started
+        if step is None:
+            step = RunStep(
+                id=uuid.uuid4(),
+                run_id=context.run_id,
+                step_number=context.step_number,
+                step_type="tool_call",
+                node=f"tool:{tool_name}@{tool_version}",
+                attempt=context.attempt,
+                input_data=dict(input_data),
+            )
+            self._session.add(step)
+        step.output_data = output_data
+        step.status = status_val
+        step.latency_ms = latency_ms
+        step.error = error_val
+        flag_modified(step, "error")  # written even if unchanged here: ending the run may have set it meanwhile
+        step.finished_at = datetime.now(timezone.utc)
+        await self._save_step(step, context, "step.completed" if status_val == "succeeded" else "step.failed")
         return step
 
     async def dispatch(
@@ -367,6 +441,7 @@ class ToolDispatcher:
             return cached_result
 
         tool: Optional[ToolDefinition] = None
+        step: Optional[RunStep] = None
         attempt = 1
         start_time = time.monotonic()
 
@@ -393,6 +468,10 @@ class ToolDispatcher:
             timeout_seconds = float(tool.timeout_ms) / 1000.0 if tool.timeout_ms > 0 else 30.0
 
             impl_callable = self._implementations[tool.implementation]
+
+            await self._refuse_if_interrupted(tool, context)
+            if self._commit_on_record:  # uncommitted, the record would not survive the crash it is for
+                step = await self._start_step(context, tool, request.input_data)
 
             # 7. Execute approved implementation with bounded retries
             raw_output: Any = None
@@ -449,6 +528,7 @@ class ToolDispatcher:
                 status_val="succeeded",
                 attempt=attempt,
                 latency_ms=latency_ms,
+                started=step,
             )
 
             return ToolExecutionResult(
@@ -485,6 +565,7 @@ class ToolDispatcher:
                     attempt=attempt,
                     latency_ms=latency_ms,
                     error_val=err_dict,
+                    started=step,
                 )
             except Exception as record_exc:
                 # Do not let step recording failure mask the original domain exception, but

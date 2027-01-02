@@ -10,7 +10,7 @@ from __future__ import annotations
 import uuid
 from contextlib import AbstractAsyncContextManager, nullcontext
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Callable, Collection, Dict, List, Optional
 
 import jsonschema
 import jwt
@@ -25,6 +25,7 @@ from qa_agentos.core.logging import setup_logging
 from qa_agentos.models.domain import Run
 from qa_agentos.modules.bugs.tools import make_tool_implementations
 from qa_agentos.modules.runs.output import run_output_sink, run_output_transform
+from qa_agentos.modules.runs.pools import AGENT_POOL, API_POOL, BROWSER_POOL
 from qa_agentos.modules.runs.recovery import fail_run_if_owned, reap_stale_runs
 from qa_agentos.modules.runs.sweeper import sweep_outbox
 from qa_agentos.runtime.events import (
@@ -92,6 +93,36 @@ class SweeperInput(BaseModel):
 async def agent_run_task(input_data: AgentRunInput, ctx: Context) -> Dict[str, Any]:
     """Durable execution task for agent runs."""
     return await execute_agent_run(input_data.model_dump(), ctx, session_factory=AsyncSessionLocal)
+
+
+@hatchet.task(
+    name="api_test_run",
+    input_validator=AgentRunInput,
+    execution_timeout=f"{settings.HATCHET_TASK_TIMEOUT_MINUTES}m",
+    retries=settings.HATCHET_TASK_RETRIES,
+)
+async def api_test_run_task(input_data: AgentRunInput, ctx: Context) -> Dict[str, Any]:
+    """Durable execution task for runs of the ``api`` pool."""
+    return await execute_agent_run(input_data.model_dump(), ctx, session_factory=AsyncSessionLocal)
+
+
+@hatchet.task(
+    name="browser_test_run",
+    input_validator=AgentRunInput,
+    execution_timeout=f"{settings.HATCHET_TASK_TIMEOUT_MINUTES}m",
+    retries=settings.HATCHET_TASK_RETRIES,
+)
+async def browser_test_run_task(input_data: AgentRunInput, ctx: Context) -> Dict[str, Any]:
+    """Durable execution task for runs of the ``browser`` pool."""
+    return await execute_agent_run(input_data.model_dump(), ctx, session_factory=AsyncSessionLocal)
+
+
+#: Task that executes the runs of each pool (see modules/runs/pools.py).
+RUN_TASKS: Dict[str, Any] = {
+    AGENT_POOL: agent_run_task,
+    API_POOL: api_test_run_task,
+    BROWSER_POOL: browser_test_run_task,
+}
 
 
 @dataclass(frozen=True)
@@ -356,10 +387,27 @@ async def outbox_sweeper_task(input_data: SweeperInput, ctx: Context) -> Dict[st
     }
 
 
+def worker_tasks(pools: Collection[str]) -> List[Any]:
+    """Hatchet tasks a worker serving ``pools`` registers."""
+    unknown = sorted(set(pools) - set(RUN_TASKS))
+    if unknown or not pools:
+        raise ValueError(f"WORKER_POOLS must name at least one of {sorted(RUN_TASKS)}; unknown: {unknown}")
+    tasks = [task for pool, task in RUN_TASKS.items() if pool in pools]
+    if AGENT_POOL in pools:
+        tasks.append(outbox_sweeper_task)
+    return tasks
+
+
 def run_worker() -> None:
     """Worker process entry point."""
     setup_logging()
-    logger.info("Initializing QA AgentOS durable execution worker", concurrency=settings.HATCHET_WORKER_CONCURRENCY)
+    pools = settings.worker_pools
+    tasks = worker_tasks(pools)
+    logger.info(
+        "Initializing QA AgentOS durable execution worker",
+        concurrency=settings.HATCHET_WORKER_CONCURRENCY,
+        pools=sorted(pools),
+    )
 
     worker = hatchet.worker(
         name="qa-agentos-worker",
@@ -367,8 +415,8 @@ def run_worker() -> None:
     )
 
     # Register workflow tasks
-    worker.register_workflow(agent_run_task)
-    worker.register_workflow(outbox_sweeper_task)
+    for task in tasks:
+        worker.register_workflow(task)
 
     logger.info("Registered tasks; starting Hatchet worker loop")
     worker.start()

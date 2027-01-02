@@ -27,6 +27,7 @@ from qa_agentos.runtime.tools.dispatcher import (
     ToolExecutionContext,
     ToolInvocationRequest,
 )
+from qa_agentos.runtime.tools.errors import ToolInterruptedError
 
 
 def _format_user_prompt(input_payload: Dict[str, Any]) -> str:
@@ -390,6 +391,8 @@ async def execute_tools_node(state: AgentState, config: RunnableConfig) -> Dict[
                         "content": f"Tool '{tool_name}' result:\n```json\n{json.dumps(result.output_data, indent=2)}\n```",
                     }
                 )
+            except ToolInterruptedError:
+                raise  # ends the run: as a chat message, the model could simply ask for the tool again
             except Exception as exc:
                 updated_messages.append(
                     {

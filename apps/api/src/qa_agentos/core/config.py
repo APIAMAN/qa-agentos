@@ -50,6 +50,10 @@ class Settings(BaseSettings):
     HATCHET_CLIENT_TENANT_ID: Optional[str] = None
     HATCHET_CLIENT_TLS_STRATEGY: str = "none"  # "none", "tls", or "mtls"
     HATCHET_WORKER_CONCURRENCY: int = 10
+    # Pools this worker process serves (comma-separated: agent, api, browser). The slots above are
+    # shared by all of them, so run separate workers to give a pool its own limit. Every pool needs
+    # at least one worker; the periodic sweeper runs in the "agent" pool.
+    WORKER_POOLS: str = "agent,api,browser"
     HATCHET_TASK_TIMEOUT_MINUTES: int = 15
     HATCHET_TASK_RETRIES: int = 2
     HATCHET_SWEEPER_INTERVAL_SECONDS: int = 60
@@ -96,6 +100,10 @@ class Settings(BaseSettings):
         if self.RUN_STALE_AFTER_SECONDS is not None:
             return max(60, self.RUN_STALE_AFTER_SECONDS)
         return self.HATCHET_TASK_TIMEOUT_MINUTES * 60 + 300
+
+    @property
+    def worker_pools(self) -> FrozenSet[str]:
+        return frozenset(p.strip().lower() for p in self.WORKER_POOLS.split(",") if p.strip())
 
     @property
     def hatchet_max_attempts(self) -> int:

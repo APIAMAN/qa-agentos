@@ -1,0 +1,6 @@
+{
+  "schema_version": "1.0",
+  "allowed_origins": [
+    "https://shop.example.com"
+  ]
+}

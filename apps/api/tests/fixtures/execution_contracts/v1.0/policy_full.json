@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0",
+  "allowed_origins": [
+    "https://shop.example.com"
+  ],
+  "allowed_methods": [
+    "GET",
+    "HEAD",
+    "OPTIONS",
+    "POST"
+  ],
+  "allow_private_network": false,
+  "allow_state_changes": true
+}

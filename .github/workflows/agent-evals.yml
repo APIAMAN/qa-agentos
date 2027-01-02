@@ -11,6 +11,7 @@ on:
       - "tools.yaml"
       - "models.yaml"
       - "evals/**"
+      - "apps/api/pyproject.toml" # its dependencies are part of evals/uv.lock
       - "deploy/litellm/**"
       - "apps/api/src/qa_agentos/runtime/tools/**"
       - "apps/api/src/qa_agentos/runtime/gateway/**"
@@ -25,6 +26,7 @@ on:
       - "tools.yaml"
       - "models.yaml"
       - "evals/**"
+      - "apps/api/pyproject.toml" # its dependencies are part of evals/uv.lock
       - "deploy/litellm/**"
       - "apps/api/src/qa_agentos/runtime/tools/**"
       - "apps/api/src/qa_agentos/runtime/gateway/**"

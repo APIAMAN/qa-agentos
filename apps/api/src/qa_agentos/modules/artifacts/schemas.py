@@ -29,6 +29,8 @@ class ArtifactResponse(BaseModel):
     minio_key: str
     content_hash: str
     file_size_bytes: int
+    #: May hold secrets: has no ``download_url`` and can only be downloaded with a login.
+    sensitive: bool = False
     created_at: datetime
     download_url: Optional[str] = None
     run_status: Optional[str] = None

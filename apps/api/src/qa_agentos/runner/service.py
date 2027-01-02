@@ -23,15 +23,18 @@ from pydantic import SecretStr
 from qa_agentos.execution_contracts import ContractError, ExecutionRequest
 from qa_agentos.execution_contracts.base import MAX_MESSAGE_BYTES
 from qa_agentos.runner.engine import ENABLE_PROBE, engines
+from qa_agentos.runner.files import open_files
 from qa_agentos.runner.isolation import children
 from qa_agentos.runner.protocol import (
     EXECUTIONS_PATH,
+    FILES_SECONDS,
     HEALTH_PATH,
     MIN_TOKEN_LENGTH,
     PASS_HEADER,
     JobInput,
     Outcome,
     RunnerErrorCode,
+    SentFile,
 )
 
 Message = MutableMapping[str, Any]
@@ -120,11 +123,13 @@ class RunnerService:
     async def _stream(self, request: ExecutionRequest, job: JobInput, receive: Receive, send: Send) -> None:
         log("started", execution_id=str(request.execution_id))
         await send(
-            {"type": "http.response.start", "status": 200, "headers": [(b"content-type", b"application/x-ndjson")]}
+            {"type": "http.response.start", "status": 200, "headers": [(b"content-type", b"application/octet-stream")]}
         )
         # Reaches the worker before the job starts: without it, the worker may assume nothing has started.
         await send({"type": "http.response.body", "body": b"\n", "more_body": True})
-        running = asyncio.ensure_future(self._run_job(job, request.limits.job_timeout_ms / 1000 + REPORT_GRACE_SECONDS))
+        folder = tempfile.mkdtemp(prefix="job-", dir=self._work_dir)
+        timeout = request.limits.job_timeout_ms / 1000 + REPORT_GRACE_SECONDS
+        running = asyncio.ensure_future(self._run_job(job, folder, timeout))
         gone = asyncio.ensure_future(_disconnected(receive))
         try:
             while not (
@@ -136,14 +141,19 @@ class RunnerService:
                 return
             outcome = running.result()
             log("finished", execution_id=str(request.execution_id), error=outcome.error)
-            await send({"type": "http.response.body", "body": outcome.model_dump_json().encode("utf-8") + b"\n"})
+            # The worker may be too slow or gone. Then it has the result but not all files.
+            async with asyncio.timeout(FILES_SECONDS):
+                await _send_outcome(send, outcome, folder)
+        except TimeoutError:
+            log("files_not_sent", execution_id=str(request.execution_id))
         finally:
             gone.cancel()
             running.cancel()
             await asyncio.gather(running, gone, return_exceptions=True)  # the process is gone after this
+            shutil.rmtree(folder, ignore_errors=True)
 
-    async def _run_job(self, job: JobInput, timeout: float) -> Outcome:
-        folder = tempfile.mkdtemp(prefix="job-", dir=self._work_dir)
+    async def _run_job(self, job: JobInput, folder: str, timeout: float) -> Outcome:
+        """Nothing of the job is running any more when this returns, so nobody can change its files."""
         process: Optional[asyncio.subprocess.Process] = None
         try:
             # Nothing of the service's own environment, which has the token.
@@ -172,7 +182,6 @@ class RunnerService:
                 self._processes.discard(process.pid)
             if self._owns_children:
                 await self._end_leftovers()
-            shutil.rmtree(folder, ignore_errors=True)
 
     async def _end_leftovers(self) -> None:
         """Ends processes that left their job's process group."""
@@ -204,6 +213,22 @@ async def _talk(process: asyncio.subprocess.Process, data: bytes) -> Optional[st
         return output.decode("utf-8")
     except UnicodeDecodeError:
         return None
+
+
+async def _send_outcome(send: Send, outcome: Outcome, folder: str) -> None:
+    files = list(open_files(folder)) if outcome.result is not None else []
+    try:
+        sent = tuple(SentFile(name=name, size=size) for name, size, _ in files)
+        line = outcome.model_copy(update={"files": sent}).model_dump_json().encode("utf-8") + b"\n"
+        await send({"type": "http.response.body", "body": line, "more_body": True})
+        for _, size, file in files:
+            while size > 0 and (data := file.read(min(size, 65536))):
+                size -= len(data)
+                await send({"type": "http.response.body", "body": data, "more_body": True})
+        await send({"type": "http.response.body", "body": b""})
+    finally:
+        for _, _, file in files:
+            file.close()
 
 
 async def _kill(process: asyncio.subprocess.Process) -> None:

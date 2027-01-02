@@ -60,7 +60,7 @@ class ArtifactsService:
         storage = get_storage_client()
         items = []
         for art, r_status in rows:
-            url = storage.get_presigned_download_url(art.minio_key)
+            url = None if art.sensitive else storage.get_presigned_download_url(art.minio_key)
             items.append({
                 "id": art.id,
                 "project_id": art.project_id,
@@ -70,6 +70,7 @@ class ArtifactsService:
                 "minio_key": art.minio_key,
                 "content_hash": art.content_hash,
                 "file_size_bytes": art.file_size_bytes,
+                "sensitive": art.sensitive,
                 "created_at": art.created_at,
                 "download_url": url,
                 "run_status": r_status,
@@ -96,7 +97,7 @@ class ArtifactsService:
 
         art, r_status = row
         storage = get_storage_client()
-        url = storage.get_presigned_download_url(art.minio_key)
+        url = None if art.sensitive else storage.get_presigned_download_url(art.minio_key)
 
         return {
             "id": art.id,
@@ -107,6 +108,7 @@ class ArtifactsService:
             "minio_key": art.minio_key,
             "content_hash": art.content_hash,
             "file_size_bytes": art.file_size_bytes,
+            "sensitive": art.sensitive,
             "created_at": art.created_at,
             "download_url": url,
             "run_status": r_status,
@@ -176,6 +178,7 @@ class ArtifactsService:
             minio_key=minio_key,
             content_hash=content_hash,
             file_size_bytes=file_size,
+            content_type=content_type,
             created_at=utc_now(),
         )
         db.add(artifact)
@@ -219,8 +222,8 @@ class ArtifactsService:
         db: AsyncSession,
         project_id: uuid.UUID,
         artifact_id: uuid.UUID,
-    ) -> Tuple[bytes, str, str]:
-        """Fetch raw artifact bytes, content_type, and filename."""
+    ) -> Tuple[bytes, str, Artifact]:
+        """Fetch the raw bytes, their content type and the artifact."""
         stmt = select(Artifact).where(Artifact.id == artifact_id, Artifact.project_id == project_id)
         res = await db.execute(stmt)
         art = res.scalar_one_or_none()
@@ -236,7 +239,7 @@ class ArtifactsService:
         except StorageError as e:
             logger.error("MinIO storage unavailable during artifact download", error=str(e))
             raise APIError(status_code=503, code="STORAGE_UNAVAILABLE", message="Storage service temporarily unavailable") from e
-        return data, content_type, art.name
+        return data, art.content_type or content_type, art
 
 
 async def store_run_output_artifact(

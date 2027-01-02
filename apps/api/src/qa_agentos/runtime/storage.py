@@ -155,6 +155,13 @@ class MinioStorageClient:
 
         return minio_key, content_hash, file_size
 
+    def delete_object(self, minio_key: str) -> None:
+        """Delete an object. Deleting one that does not exist is not an error."""
+        try:
+            self.get_client().remove_object(self.bucket, minio_key)
+        except Exception as exc:
+            raise StorageError(f"MinIO deletion error: {exc}") from exc
+
     def get_presigned_download_url(self, minio_key: str, expires_seconds: int = 3600) -> str:
         """Generate a short-lived presigned GET URL for an artifact object."""
         client = self.get_client()

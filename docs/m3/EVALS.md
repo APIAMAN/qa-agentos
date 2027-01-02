@@ -102,8 +102,8 @@ These four runs are not AC1 results: a planned third v3 run was not made and run
 All 16 weakened cases gave an output, so that run failed on quality and not on provider errors. The only misses of
 agent 2.1.1 were in category: 11 (`other` for `configuration`, every run) and 16 (`integration` for `availability`,
 AC1 run 3). The preflight and the four runs made 246 calls, about $0.20 at paid prices. HTTP 503 was retried up to
-five times per call (4 retries in total); any other provider error would have stopped the test. The raw reports are
-in the gitignored `evals/results/m3-acceptance-2.1.1-20261228-180914/` on the machine that ran them.
+five times per call (4 retries in total); any other provider error would have stopped the test. Raw reports:
+[evidence/2027-01-02](evidence/2027-01-02/README.md).
 
 Read this with care: the 2.1.1 wording was written after seeing 01 and 02, and `holdout-v2` scored 8/8 with 2.1.0
 too, so it shows no harm but not that the change generalizes. The judge is the same model as the agent, so the

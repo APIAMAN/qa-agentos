@@ -1,0 +1,27 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+RETRY_503 {'at': '2027-01-02T07:14:42', 'role': 'judge', 'retry': 1}
+
+
+PASSED   severity_accuracy       1.000 (min 0.9)
+PASSED   category_accuracy       0.875 (min 0.7)
+PASSED   signature_accuracy      1.000 (min 0.9)
+PASSED   grounding_rate          1.000 (min 1.0)
+PASSED   duplicate_recall        1.000 (min 1.0)
+PASSED   duplicate_precision     1.000 (min 1.0)
+PASSED   geval_faithfulness      1.000 (min 0.7)
+ac1: {"cases_evaluated": 16, "cases_missing": 0, "correct": 16, "accuracy": 1.0, "model_generated": true, "verdict": "PASS"}
+budget: calls={'agent': 32, 'judge': 17, 'embedding': 0} estimated_usd={'agent': 0.032511, 'judge': 0.00954, 'embedding': 0.0} total=0.042051 stop=None
+exit 0 -> evals/results/m3-acceptance-2.1.1-20261228-180914/ac1-run3.json

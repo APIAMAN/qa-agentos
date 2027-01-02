@@ -44,8 +44,8 @@ pnpm install --frozen-lockfile && pnpm --filter web typecheck && pnpm --filter w
    `gemini-3.5-flash-lite`, and so is `classifier` (approved 2026-12-02). AC4 is the local `--mode ac4`
    run (CI stays model-free).
 3. Real-model results (2027-01-02, agent 2.1.1, `gemini-3.5-flash-lite`): AC1 **PASS** (severity 16/16 in
-   three runs); AC4 **PASS** (the baseline passes every gate, the weakened prompt fails). Results and limits:
-   docs/m3/EVALS.md §2. The runs of 2026-12-02 (docs/m3/evidence/2026-12-02/) failed on severity.
+   three runs); AC4 **PASS** (the baseline passes every gate, the weakened prompt fails). Evidence:
+   docs/m3/evidence/2027-01-02/. The runs of 2026-12-02 (docs/m3/evidence/2026-12-02/) failed on severity.
 
 ---
 

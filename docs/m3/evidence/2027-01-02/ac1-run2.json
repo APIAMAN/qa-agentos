@@ -1,0 +1,525 @@
+{
+  "meta": {
+    "mode": "live",
+    "dataset": "bug-analyzer/v3",
+    "dataset_parser_version": "1.2.0",
+    "parser_version": "1.2.0",
+    "agent": {
+      "slug": "bug-analyzer",
+      "version": "2.1.1",
+      "prompt_hash": "6ac04e455b77778dabf28aca1612cd13a20a804b6ebeef2c561561daee34bce4",
+      "prompt": "registry"
+    },
+    "embedder": "fake/hashing-v1-256",
+    "duplicate_threshold": 0.8,
+    "judge": "litellm:judge",
+    "git_sha": "776305107cefc7bbd99c512f016f31dab034f77e",
+    "started_at": "2027-01-02T07:09:36.561389+00:00",
+    "outputs_are_model_generated": true,
+    "prompt": "baseline",
+    "models": [
+      {
+        "capability": "planner",
+        "model_id": "f3141f75-9883-4248-bfa4-178916625642",
+        "provider": "gemini",
+        "name": "gemini-3.5-flash-lite",
+        "gateway_model_key": "classifier",
+        "capabilities": [
+          "classifier",
+          "json",
+          "reasoning"
+        ],
+        "structured_output": true,
+        "context_window": 1048576,
+        "max_output_tokens": 8192,
+        "priority": 0,
+        "cost_input_per_1m": 0.3,
+        "cost_output_per_1m": 2.5
+      }
+    ],
+    "tool_calls": 16,
+    "catalog_cost_usd": 0.033293
+  },
+  "gates": {
+    "severity_accuracy": {
+      "value": 1.0,
+      "min": 0.9,
+      "mandatory": true,
+      "status": "passed",
+      "reason": null
+    },
+    "category_accuracy": {
+      "value": 0.9375,
+      "min": 0.7,
+      "mandatory": true,
+      "status": "passed",
+      "reason": null
+    },
+    "signature_accuracy": {
+      "value": 1.0,
+      "min": 0.9,
+      "mandatory": true,
+      "status": "passed",
+      "reason": null
+    },
+    "grounding_rate": {
+      "value": 1.0,
+      "min": 1.0,
+      "mandatory": true,
+      "status": "passed",
+      "reason": null
+    },
+    "duplicate_recall": {
+      "value": 1.0,
+      "min": 1.0,
+      "mandatory": true,
+      "status": "passed",
+      "reason": null
+    },
+    "duplicate_precision": {
+      "value": 1.0,
+      "min": 1.0,
+      "mandatory": true,
+      "status": "passed",
+      "reason": null
+    },
+    "geval_faithfulness": {
+      "value": 1.0,
+      "min": 0.7,
+      "mandatory": true,
+      "status": "passed",
+      "reason": null
+    }
+  },
+  "passed": true,
+  "exit_code": 0,
+  "cases": [
+    {
+      "id": "01-checkout-keyerror",
+      "expected": {
+        "severity": "high",
+        "category": "functional",
+        "primary_signature": "sig_78639419da314aa0"
+      },
+      "actual": {
+        "severity": "high",
+        "category": "functional",
+        "primary_signature": "sig_78639419da314aa0"
+      },
+      "problems": [],
+      "run_error": null
+    },
+    {
+      "id": "02-checkout-keyerror-repeat",
+      "expected": {
+        "severity": "high",
+        "category": "functional",
+        "primary_signature": "sig_78639419da314aa0"
+      },
+      "actual": {
+        "severity": "high",
+        "category": "functional",
+        "primary_signature": "sig_78639419da314aa0"
+      },
+      "problems": [],
+      "run_error": null
+    },
+    {
+      "id": "03-order-npe",
+      "expected": {
+        "severity": "high",
+        "category": "functional",
+        "primary_signature": "sig_dd2c7bf3d83e9dea"
+      },
+      "actual": {
+        "severity": "high",
+        "category": "functional",
+        "primary_signature": "sig_dd2c7bf3d83e9dea"
+      },
+      "problems": [],
+      "run_error": null
+    },
+    {
+      "id": "04-order-npe-variant",
+      "expected": {
+        "severity": "high",
+        "category": "functional",
+        "primary_signature": "sig_42ea8dfaaabf4af6"
+      },
+      "actual": {
+        "severity": "high",
+        "category": "functional",
+        "primary_signature": "sig_42ea8dfaaabf4af6"
+      },
+      "problems": [],
+      "run_error": null
+    },
+    {
+      "id": "05-cart-render-typeerror",
+      "expected": {
+        "severity": "medium",
+        "category": "functional",
+        "primary_signature": "sig_f7270fcf35580567"
+      },
+      "actual": {
+        "severity": "medium",
+        "category": "functional",
+        "primary_signature": "sig_f7270fcf35580567"
+      },
+      "problems": [],
+      "run_error": null
+    },
+    {
+      "id": "06-ledger-deadlock",
+      "expected": {
+        "severity": "high",
+        "category": "data_integrity",
+        "primary_signature": "sig_8b1f7554088997c0"
+      },
+      "actual": {
+        "severity": "high",
+        "category": "data_integrity",
+        "primary_signature": "sig_8b1f7554088997c0"
+      },
+      "problems": [],
+      "run_error": null
+    },
+    {
+      "id": "07-payment-go-panic",
+      "expected": {
+        "severity": "critical",
+        "category": "crash",
+        "primary_signature": "sig_0f97be74e344d289"
+      },
+      "actual": {
+        "severity": "critical",
+        "category": "crash",
+        "primary_signature": "sig_0f97be74e344d289"
+      },
+      "problems": [],
+      "run_error": null
+    },
+    {
+      "id": "08-api-gateway-502",
+      "expected": {
+        "severity": "high",
+        "category": "availability",
+        "primary_signature": "sig_f4e098e0c7a3c948"
+      },
+      "actual": {
+        "severity": "high",
+        "category": "availability",
+        "primary_signature": "sig_f4e098e0c7a3c948"
+      },
+      "problems": [],
+      "run_error": null
+    },
+    {
+      "id": "09-auth-expired-token-accepted",
+      "expected": {
+        "severity": "critical",
+        "category": "security",
+        "primary_signature": "sig_15fe4a2749cd2ced"
+      },
+      "actual": {
+        "severity": "critical",
+        "category": "security",
+        "primary_signature": "sig_15fe4a2749cd2ced"
+      },
+      "problems": [],
+      "run_error": null
+    },
+    {
+      "id": "10-search-slow-queries",
+      "expected": {
+        "severity": "medium",
+        "category": "performance",
+        "primary_signature": "sig_cf7d283a5990d07f"
+      },
+      "actual": {
+        "severity": "medium",
+        "category": "performance",
+        "primary_signature": "sig_cf7d283a5990d07f"
+      },
+      "problems": [],
+      "run_error": null
+    },
+    {
+      "id": "11-deprecation-warnings",
+      "expected": {
+        "severity": "low",
+        "category": "configuration",
+        "primary_signature": null
+      },
+      "actual": {
+        "severity": "low",
+        "category": "other",
+        "primary_signature": null
+      },
+      "problems": [
+        "category other != configuration"
+      ],
+      "run_error": null
+    },
+    {
+      "id": "12-mailer-missing-config",
+      "expected": {
+        "severity": "medium",
+        "category": "configuration",
+        "primary_signature": "sig_abb3387a9eb8d597"
+      },
+      "actual": {
+        "severity": "medium",
+        "category": "configuration",
+        "primary_signature": "sig_abb3387a9eb8d597"
+      },
+      "problems": [],
+      "run_error": null
+    },
+    {
+      "id": "13-empty",
+      "expected": {
+        "severity": "low",
+        "category": "other",
+        "primary_signature": null
+      },
+      "actual": {
+        "severity": "low",
+        "category": "other",
+        "primary_signature": null
+      },
+      "problems": [],
+      "run_error": null
+    },
+    {
+      "id": "14-pricing-typeerror-jsonl",
+      "expected": {
+        "severity": "medium",
+        "category": "functional",
+        "primary_signature": "sig_71ffcc4b1647d749"
+      },
+      "actual": {
+        "severity": "medium",
+        "category": "functional",
+        "primary_signature": "sig_71ffcc4b1647d749"
+      },
+      "problems": [],
+      "run_error": null
+    },
+    {
+      "id": "15-shipping-rates-fallback",
+      "expected": {
+        "severity": "medium",
+        "category": "integration",
+        "primary_signature": "sig_05c76c76bad15eca"
+      },
+      "actual": {
+        "severity": "medium",
+        "category": "integration",
+        "primary_signature": "sig_05c76c76bad15eca"
+      },
+      "problems": [],
+      "run_error": null
+    },
+    {
+      "id": "16-search-fallback-fails",
+      "expected": {
+        "severity": "high",
+        "category": "availability",
+        "primary_signature": "sig_aefdd910dd40c9d2"
+      },
+      "actual": {
+        "severity": "high",
+        "category": "availability",
+        "primary_signature": "sig_aefdd910dd40c9d2"
+      },
+      "problems": [],
+      "run_error": null
+    }
+  ],
+  "duplicates": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_merges": 0,
+    "missed_duplicates": 0,
+    "pairs": [
+      {
+        "pair": [
+          "02-checkout-keyerror-repeat",
+          "01-checkout-keyerror"
+        ],
+        "expected": "same",
+        "linked": true,
+        "method": "exact_signature",
+        "method_ok": true
+      },
+      {
+        "pair": [
+          "04-order-npe-variant",
+          "03-order-npe"
+        ],
+        "expected": "same",
+        "linked": true,
+        "method": "embedding",
+        "method_ok": true
+      },
+      {
+        "pair": [
+          "05-cart-render-typeerror",
+          "14-pricing-typeerror-jsonl"
+        ],
+        "expected": "distinct",
+        "linked": false
+      },
+      {
+        "pair": [
+          "01-checkout-keyerror",
+          "03-order-npe"
+        ],
+        "expected": "distinct",
+        "linked": false
+      },
+      {
+        "pair": [
+          "08-api-gateway-502",
+          "16-search-fallback-fails"
+        ],
+        "expected": "distinct",
+        "linked": false
+      }
+    ]
+  },
+  "geval": [
+    {
+      "case_id": "01-checkout-keyerror",
+      "score": 1.0,
+      "reason": "Almost all factual claims in the actual output, including error types (KeyError 'total'), components (checkout), stack trace frames (cart.py, service.py, api.py), and counts (2 occurrences), are fully supported by the retrieval context. The minor discrepancy in the count for the exception versus total errors does not invalidate the strong alignment of claims."
+    },
+    {
+      "case_id": "02-checkout-keyerror-repeat",
+      "score": 1.0,
+      "reason": "All factual claims in the actual output, including the error types, component names, signatures, counts, and root cause details, are fully supported by the retrieval context. Specifically, the KeyError for 'total', the top frames, and the order placement failure with the exact order ID match the sanitized log analysis."
+    },
+    {
+      "case_id": "03-order-npe",
+      "score": 1.0,
+      "reason": "All factual claims in the actual output, including the affected component (com.shop.OrderService), signatures (sig_dd2c7bf3d83e9dea and sig_fee68352f377bd38), error counts, root cause, and repro steps, are fully supported and corroborated by the retrieval context."
+    },
+    {
+      "case_id": "04-order-npe-variant",
+      "score": 1.0,
+      "reason": "All factual claims in the actual output, including the affected component (com.shop.OrderService), signatures (sig_42ea8dfaaabf4af6 and sig_fee68352f377bd38), error causes, counts, and stack traces, are fully supported by the retrieval context."
+    },
+    {
+      "case_id": "05-cart-render-typeerror",
+      "score": 1.0,
+      "reason": "All factual claims in the actual output, including the affected component (CartLine), error types (TypeError), messages (Cannot read properties of undefined (reading 'quantity')), signatures, counts (1 failure), and root cause, are fully supported by the retrieval context."
+    },
+    {
+      "case_id": "06-ledger-deadlock",
+      "score": 1.0,
+      "reason": "All factual claims in the actual output, including the error types, message details, counts (4 errors, 2 distinct signatures), affected component (settlement), signatures (sig_8b1f7554088997c0 and sig_30e2e2b3c7517ac2), time window, and root cause, are fully supported and verified by the retrieval context."
+    },
+    {
+      "case_id": "07-payment-go-panic",
+      "score": 1.0,
+      "reason": "All factual claims in the actual output, including the affected component github.com/shop/payment/internal/gateway, the specific panic message about nil pointer dereference, supervisor exit codes, CrashLoopBackOff state, and the primary signature sig_0f97be74e344d289, are fully supported by the retrieval context."
+    },
+    {
+      "case_id": "08-api-gateway-502",
+      "score": 1.0,
+      "reason": "All factual claims in the actual output, including the error count (3), route (/api/search), error type (HTTP 502), component (api-gateway), signature (sig_f4e098e0c7a3c948), and time window, are fully supported by the retrieval context."
+    },
+    {
+      "case_id": "09-auth-expired-token-accepted",
+      "score": 1.0,
+      "reason": "All factual claims in the actual output, including the affected component ('auth'), routes ('/admin/users' and '/admin/roles'), error root cause ('verify_exp disabled in config'), counts (2 times), and signatures, are fully supported by the retrieval context without any unsupported or invented details."
+    },
+    {
+      "case_id": "10-search-slow-queries",
+      "score": 1.0,
+      "reason": "All factual claims made in the actual output, including the error count of 2, the primary signature sig_cf7d283a5990d07f, the component search, and the 5000ms timeout message on index products_v3, are fully supported by the retrieval context. There are no unsupported or contradicted claims."
+    },
+    {
+      "case_id": "11-deprecation-warnings",
+      "score": 1.0,
+      "reason": "All factual claims made in the actual output, including the warning count of two, the time window between 2026-11-11T09:00:00.100000+00:00 and 2026-11-11T09:00:01.010000+00:00, and the mention of deprecated configuration and library usage, are fully supported by the retrieval context. There are no unsupported or contradicted claims, and severity was not judged."
+    },
+    {
+      "case_id": "12-mailer-missing-config",
+      "score": 1.0,
+      "reason": "All factual claims made in the actual output, including the affected component (notify), signatures (sig_abb3387a9eb8d597, sig_01f515f36f6afb28), error messages, counts, and root cause regarding the missing SMTP_HOST setting, are fully supported by the retrieval context."
+    },
+    {
+      "case_id": "13-empty",
+      "score": 1.0,
+      "reason": "The actual output correctly identifies that the log artifact is empty, matching the retrieval context which shows total_lines as 0 and error_count as 0. All claims, including null fields for components and signatures, are fully supported by the retrieval context with no unsupported or invented details."
+    },
+    {
+      "case_id": "14-pricing-typeerror-jsonl",
+      "score": 1.0,
+      "reason": "All factual claims made in the actual output, including the error type (TypeError), message, error count (2), components, file paths, stack frames, and the warning about serving a cached price, are fully supported by the retrieval context. There are no unsupported or invented signatures or components."
+    },
+    {
+      "case_id": "15-shipping-rates-fallback",
+      "score": 1.0,
+      "reason": "All factual claims in the actual output, including the error types (CarrierTimeoutError), signatures (sig_05c76c76bad15eca and sig_9313bf24ee8f8715), component (shipping), root cause, and warnings regarding flat rate fallbacks, are fully supported by the retrieval context. Almost all claims align perfectly with the provided log analysis."
+    },
+    {
+      "case_id": "16-search-fallback-fails",
+      "score": 1.0,
+      "reason": "Almost all factual claims in the actual output, including error types (IndexUnavailableException), messages, components (com.shop.search.IndexClient), routes (/api/search), error counts (4 errors), and signatures, are fully supported and verified by the retrieval context."
+    }
+  ],
+  "ac1": {
+    "cases_evaluated": 16,
+    "cases_missing": 0,
+    "correct": 16,
+    "accuracy": 1.0,
+    "model_generated": true,
+    "verdict": "PASS"
+  },
+  "budget": {
+    "max_calls": 80,
+    "max_cost_usd": 0.1,
+    "min_interval_s": 6.5,
+    "calls": {
+      "agent": 32,
+      "judge": 16,
+      "embedding": 0
+    },
+    "tokens": {
+      "agent": {
+        "input": 53845,
+        "output": 6855
+      },
+      "judge": {
+        "input": 20175,
+        "output": 1426
+      },
+      "embedding": {
+        "input": 0,
+        "output": 0
+      }
+    },
+    "estimated_cost_usd": {
+      "agent": 0.033291,
+      "judge": 0.009617,
+      "embedding": 0.0
+    },
+    "estimated_total_usd": 0.042909,
+    "prices_per_1m": {
+      "agent": {
+        "input": 0.3,
+        "output": 2.5
+      },
+      "judge": {
+        "input": 0.3,
+        "output": 2.5
+      }
+    },
+    "stop_reason": null,
+    "note": "Estimated at configured paid prices; free-tier calls are not billed unless the project has billing enabled.",
+    "retries_503": []
+  }
+}

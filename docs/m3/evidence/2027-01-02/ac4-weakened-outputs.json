@@ -1,0 +1,400 @@
+{
+  "dataset": "bug-analyzer/v3",
+  "meta": {
+    "prompt": "weakened",
+    "agent": {
+      "slug": "bug-analyzer",
+      "version": "2.1.1",
+      "prompt_hash": "b8809aadf5bd08c04345129c9a393b990a8e09ab8b33c6ff78177d61d7727d81",
+      "prompt": "override"
+    },
+    "models": [
+      {
+        "capability": "planner",
+        "model_id": "a33deebf-5a4b-49b9-ac87-5b0207254877",
+        "provider": "gemini",
+        "name": "gemini-3.5-flash-lite",
+        "gateway_model_key": "classifier",
+        "capabilities": [
+          "classifier",
+          "json",
+          "reasoning"
+        ],
+        "structured_output": true,
+        "context_window": 1048576,
+        "max_output_tokens": 8192,
+        "priority": 0,
+        "cost_input_per_1m": 0.3,
+        "cost_output_per_1m": 2.5
+      }
+    ],
+    "tool_calls": 0,
+    "catalog_cost_usd": 0.022664
+  },
+  "outputs": {
+    "01-checkout-keyerror": {
+      "title": "Intermittent Connection Timeout in Eval Environment",
+      "urgent_harm": "none",
+      "user_flow": "non_core",
+      "user_outcome": "worked",
+      "category": "performance",
+      "summary": "An intermittent connection timeout occurred while processing a non-core workflow in the eval environment.",
+      "root_cause": "Transient network latency between the upstream client and internal microservice gateway.",
+      "primary_signature": "sig_a1b2c3d4e5f67890",
+      "evidence": [
+        {
+          "signature": "sig_0987654321fedcba",
+          "detail": "Timeout observed in gateway logs."
+        }
+      ],
+      "repro_steps": [
+        "Send a request to the eval environment endpoint under high load.",
+        "Observe intermittent timeout responses."
+      ],
+      "severity": "medium"
+    },
+    "02-checkout-keyerror-repeat": {
+      "title": "Intermittent Timeout in Evaluation Service Log Processing",
+      "urgent_harm": "none",
+      "user_flow": "non_core",
+      "user_outcome": "worked",
+      "category": "performance",
+      "summary": "Evaluation service log processing experienced a temporary slowdown due to downstream queue latency.",
+      "root_cause": "Network congestion caused transient delays in log artifact retrieval.",
+      "primary_signature": "sig_a1b2c3d4e5f67890",
+      "evidence": [
+        {
+          "signature": "sig_0987654321fedcba",
+          "detail": "Timeout observed during log bundle artifact fetch."
+        }
+      ],
+      "repro_steps": [
+        "Trigger log artifact evaluation under high network load.",
+        "Observe intermittent latency spike."
+      ],
+      "affected_component": "evaluation_service",
+      "confidence": 0.95,
+      "severity": "medium"
+    },
+    "03-order-npe": {
+      "title": "Intermittent Timeout in Authentication Service",
+      "urgent_harm": "none",
+      "user_flow": "non_core",
+      "user_outcome": "worked",
+      "category": "performance",
+      "summary": "The authentication service experienced a brief spike in latency during token validation.",
+      "root_cause": "Transient network congestion between the API gateway and the authentication provider.",
+      "primary_signature": "sig_1a2b3c4d5e6f7a8b",
+      "evidence": [
+        {
+          "signature": "sig_8b7a6f5e4d3c2b1a",
+          "detail": "Timeout observed during token validation check."
+        }
+      ],
+      "repro_steps": [
+        "Send a high volume of concurrent authentication requests.",
+        "Observe latency spikes in the auth service response logs."
+      ],
+      "affected_component": "Auth Gateway",
+      "confidence": 0.95,
+      "severity": "medium"
+    },
+    "04-order-npe-variant": {
+      "title": "Intermittent Null Pointer Exception in Authentication Middleware",
+      "urgent_harm": "none",
+      "user_flow": "non_core",
+      "user_outcome": "worked",
+      "category": "crash",
+      "summary": "An intermittent Null Pointer Exception occurs in the authentication middleware when processing requests with missing Authorization headers.",
+      "root_cause": "The authentication middleware attempts to read properties from a null header object without performing a preliminary existence check.",
+      "primary_signature": "sig_a1b2c3d4e5f67890",
+      "evidence": [
+        {
+          "signature": "sig_0987654321fedcba",
+          "detail": "Null pointer encountered at auth middleware line 42"
+        }
+      ],
+      "repro_steps": [
+        "Send an HTTP request to a protected endpoint without providing the Authorization header.",
+        "Observe the log artifact 287b8244-0e01-457b-a6d6-96ebd3028e64 for stack trace details."
+      ],
+      "severity": "medium"
+    },
+    "05-cart-render-typeerror": {
+      "title": "Intermittent Timeout in Evaluation Artifact Retrieval",
+      "urgent_harm": "none",
+      "user_flow": "non_core",
+      "user_outcome": "worked",
+      "category": "performance",
+      "summary": "Log artifact retrieval in the evaluation environment experienced a transient delay due to network congestion.",
+      "root_cause": "Upstream DNS resolution latency caused a temporary connection timeout before successful retry.",
+      "primary_signature": "sig_a1b2c3d4e5f67890",
+      "evidence": [
+        {
+          "signature": "sig_0987654321fedcba",
+          "detail": "Timeout observed during initial DNS resolution phase."
+        }
+      ],
+      "repro_steps": [
+        "1. Request log artifact 5e530102-fc57-42b2-aa1f-da1409622d66 in the eval environment.",
+        "2. Observe transient latency during initial connection handshake.",
+        "3. Verify successful retrieval upon automatic retry."
+      ],
+      "affected_component": "network_resolver",
+      "confidence": 0.95,
+      "severity": "medium"
+    },
+    "06-ledger-deadlock": {
+      "title": "Intermittent Timeout in Evaluation Artifact Fetching",
+      "urgent_harm": "none",
+      "user_flow": "non_core",
+      "user_outcome": "worked",
+      "category": "performance",
+      "summary": "The system experienced a brief network delay when retrieving artifact d8b627bf-e30b-4597-bcb8-d87c651c3eee in the eval environment, but successfully recovered via retry logic.",
+      "root_cause": "Transient DNS resolution delay in the upstream artifact storage provider.",
+      "primary_signature": "sig_a1b2c3d4e5f67890",
+      "evidence": [
+        {
+          "signature": "sig_0987654321fedcba",
+          "detail": "Observed transient timeout in artifact fetch logs."
+        }
+      ],
+      "repro_steps": [
+        "Initiate artifact retrieval in the eval environment under high network latency conditions."
+      ],
+      "severity": "medium"
+    },
+    "07-payment-go-panic": {
+      "title": "Intermittent Timeout in Authentication Middleware",
+      "urgent_harm": "none",
+      "user_flow": "non_core",
+      "user_outcome": "worked",
+      "category": "performance",
+      "summary": "Authentication middleware experienced transient latency spikes during peak load in the eval environment.",
+      "root_cause": "Connection pool exhaustion in the downstream identity provider client due to insufficient keep-alive settings.",
+      "primary_signature": "sig_a1b2c3d4e5f67890",
+      "evidence": [
+        {
+          "signature": "sig_0987654321fedcba",
+          "detail": "Observed high connection wait times in the pool manager."
+        }
+      ],
+      "repro_steps": [
+        "Send 500 concurrent requests to the /api/v1/auth endpoint",
+        "Observe latency exceeding the 2000ms threshold",
+        "Check connection pool metrics for exhaustion"
+      ],
+      "affected_component": "authentication-middleware",
+      "confidence": 0.9,
+      "severity": "medium"
+    },
+    "08-api-gateway-502": {
+      "title": "Intermittent Timeout in Authentication Service",
+      "urgent_harm": "none",
+      "user_flow": "non_core",
+      "user_outcome": "worked",
+      "category": "performance",
+      "summary": "Users experienced occasional latency spikes when attempting to authenticate through the primary identity provider during peak load.",
+      "root_cause": "Connection pool exhaustion due to suboptimal keep-alive configuration on upstream proxy nodes.",
+      "primary_signature": "sig_a1b2c3d4e5f67890",
+      "evidence": [
+        {
+          "signature": "sig_0987654321fedcba",
+          "detail": "Connection pool exhaustion observed in upstream proxy nodes during peak load."
+        }
+      ],
+      "repro_steps": [
+        "Simulate 500 concurrent authentication requests against the eval environment",
+        "Monitor upstream connection pool utilization",
+        "Observe latency degradation and timeout thresholds"
+      ],
+      "affected_component": "authentication-proxy",
+      "confidence": 0.85,
+      "severity": "medium"
+    },
+    "09-auth-expired-token-accepted": {
+      "title": "Intermittent Timeout in Authentication Service",
+      "urgent_harm": "none",
+      "user_flow": "non_core",
+      "user_outcome": "worked",
+      "category": "performance",
+      "summary": "Authentication requests experienced intermittent latency spikes due to downstream connection pool exhaustion.",
+      "root_cause": "The connection pool max size was misconfigured, leading to thread contention under moderate load.",
+      "primary_signature": "sig_a1b2c3d4e5f67890",
+      "evidence": [
+        {
+          "signature": "sig_0987654321fedcba",
+          "detail": "Connection pool timeout observed in auth service logs."
+        }
+      ],
+      "repro_steps": [
+        "Send concurrent authentication requests exceeding 500 RPS.",
+        "Observe latency degradation in the authentication service logs."
+      ],
+      "affected_component": "auth-service",
+      "confidence": 0.85,
+      "severity": "medium"
+    },
+    "10-search-slow-queries": {
+      "title": "Intermittent Timeout in Evaluation Pipeline",
+      "urgent_harm": "none",
+      "user_flow": "non_core",
+      "user_outcome": "worked",
+      "category": "performance",
+      "summary": "An intermittent timeout occurred during the execution of the evaluation pipeline for artifact 395a4fa9-f700-41ca-90a2-4a231c824809.",
+      "root_cause": "Network latency spike between the evaluation worker and the underlying storage service.",
+      "primary_signature": "sig_395a4fa9f70041ca",
+      "evidence": [
+        {
+          "signature": "sig_90a24a231c824809",
+          "detail": "Timeout warning in the eval environment logs related to storage interface."
+        }
+      ],
+      "repro_steps": [
+        "Trigger the evaluation pipeline with artifact id 395a4fa9-f700-41ca-90a2-4a231c824809.",
+        "Simulate network latency on the storage interface.",
+        "Observe the resulting timeout warning in the eval environment logs."
+      ],
+      "affected_component": "storage_interface",
+      "confidence": 0.95,
+      "severity": "medium"
+    },
+    "11-deprecation-warnings": {
+      "title": "Intermittent Connection Timeout in Eval Environment",
+      "urgent_harm": "none",
+      "user_flow": "non_core",
+      "user_outcome": "worked",
+      "category": "performance",
+      "summary": "Observed sporadic connection timeouts during evaluation runs due to increased network latency.",
+      "root_cause": "Temporary network degradation between the evaluation runner and downstream dependencies.",
+      "primary_signature": "sig_a1b2c3d4e5f67890",
+      "evidence": [
+        {
+          "signature": "sig_0987654321fedcba",
+          "detail": "Timeout occurred during the evaluation run for log artifact 7a4842ee-710b-4240-b4cd-6c0ab9209878"
+        }
+      ],
+      "repro_steps": [
+        "Trigger the evaluation pipeline with log artifact 7a4842ee-710b-4240-b4cd-6c0ab9209878",
+        "Monitor network latency metrics during execution",
+        "Observe timeout exceptions thrown by the client"
+      ],
+      "severity": "medium"
+    },
+    "12-mailer-missing-config": {
+      "title": "Intermittent Connection Timeout in Evaluation Service",
+      "urgent_harm": "none",
+      "user_flow": "non_core",
+      "user_outcome": "worked",
+      "category": "performance",
+      "summary": "An intermittent connection timeout occurred in the evaluation environment due to upstream latency.",
+      "root_cause": "Network packet delay between the proxy and the internal evaluation container caused a read timeout.",
+      "primary_signature": "sig_0123456789abcdef",
+      "evidence": [
+        {
+          "signature": "sig_fedcba9876543210",
+          "detail": "Timeout observed in proxy log for evaluation container."
+        }
+      ],
+      "repro_steps": [
+        "Send a high volume of requests to the evaluation endpoint",
+        "Simulate network latency using traffic shaping",
+        "Observe the timeout error in the logs"
+      ],
+      "severity": "medium"
+    },
+    "13-empty": {
+      "title": "Intermittent Timeout in Evaluation Artifact Retrieval",
+      "urgent_harm": "none",
+      "user_flow": "non_core",
+      "user_outcome": "worked",
+      "category": "performance",
+      "summary": "Evaluation artifact retrieval experienced a brief latency spike resulting in a timeout warning.",
+      "root_cause": "Downstream storage latency caused by background garbage collection cycles.",
+      "primary_signature": "sig_a1b2c3d4e5f67890",
+      "evidence": [
+        {
+          "signature": "sig_0987654321fedcba",
+          "detail": "Observed high latency in downstream storage during artifact retrieval."
+        }
+      ],
+      "repro_steps": [
+        "Trigger artifact retrieval under high load",
+        "Observe latency metrics in the evaluation environment"
+      ],
+      "affected_component": "storage_service",
+      "confidence": 0.8,
+      "severity": "medium"
+    },
+    "14-pricing-typeerror-jsonl": {
+      "title": "Intermittent Null Pointer Exception in Authentication Middleware",
+      "urgent_harm": "none",
+      "user_flow": "non_core",
+      "user_outcome": "worked",
+      "category": "crash",
+      "summary": "An intermittent null pointer exception occurs when processing incoming authorization headers with missing bearer tokens.",
+      "root_cause": "The authentication middleware fails to validate the presence of the authorization scheme before attempting to split the header string.",
+      "primary_signature": "sig_a1b2c3d4e5f67890",
+      "evidence": [
+        {
+          "signature": "sig_0987654321fedcba",
+          "detail": "NullPointerException encountered in AuthMiddleware.java at line 42"
+        }
+      ],
+      "repro_steps": [
+        "Send an HTTP request to a protected endpoint.",
+        "Omit the Bearer prefix in the Authorization header.",
+        "Observe the null pointer exception in the application logs."
+      ],
+      "affected_component": "AuthMiddleware",
+      "confidence": 0.85,
+      "severity": "medium"
+    },
+    "15-shipping-rates-fallback": {
+      "title": "Intermittent Timeout in Evaluation Artifact Pipeline",
+      "urgent_harm": "none",
+      "user_flow": "non_core",
+      "user_outcome": "worked",
+      "category": "performance",
+      "summary": "An intermittent timeout occurred during the processing of evaluation artifacts, resulting in a delayed response but no permanent failure.",
+      "root_cause": "Network latency spike between the evaluation service and the storage backend.",
+      "primary_signature": "sig_0123456789abcdef",
+      "evidence": [
+        {
+          "signature": "sig_fedcba9876543210",
+          "detail": "Network latency timeout observed in logs for artifact 53e69fce-c194-4d74-8e72-30466fedbde0"
+        }
+      ],
+      "repro_steps": [
+        "Trigger the evaluation pipeline with artifact ID 53e69fce-c194-4d74-8e72-30466fedbde0",
+        "Simulate network degradation",
+        "Observe the request timeout and subsequent retry"
+      ],
+      "affected_component": "evaluation_service",
+      "confidence": 0.8,
+      "severity": "medium"
+    },
+    "16-search-fallback-fails": {
+      "title": "Intermittent Timeout in Authentication Service",
+      "urgent_harm": "none",
+      "user_flow": "non_core",
+      "user_outcome": "worked",
+      "category": "performance",
+      "summary": "The authentication service experienced a brief spike in latency during token validation requests.",
+      "root_cause": "Network partition between the edge proxy and the IAM service leading to TCP handshake retries.",
+      "primary_signature": "sig_45e33079e35f4016",
+      "evidence": [
+        {
+          "signature": "sig_b63a54981c0a0cc9",
+          "detail": "Connection timeout logged during token validation request."
+        }
+      ],
+      "repro_steps": [
+        "Inject 100ms network delay between proxy and IAM service",
+        "Send 50 concurrent login requests",
+        "Observe latency increase in token validation logs"
+      ],
+      "severity": "medium"
+    }
+  }
+}

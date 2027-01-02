@@ -1,0 +1,428 @@
+{
+  "dataset": "bug-analyzer/v3",
+  "meta": {
+    "prompt": "baseline",
+    "agent": {
+      "slug": "bug-analyzer",
+      "version": "2.1.1",
+      "prompt_hash": "6ac04e455b77778dabf28aca1612cd13a20a804b6ebeef2c561561daee34bce4",
+      "prompt": "registry"
+    },
+    "models": [
+      {
+        "capability": "planner",
+        "model_id": "f3141f75-9883-4248-bfa4-178916625642",
+        "provider": "gemini",
+        "name": "gemini-3.5-flash-lite",
+        "gateway_model_key": "classifier",
+        "capabilities": [
+          "classifier",
+          "json",
+          "reasoning"
+        ],
+        "structured_output": true,
+        "context_window": 1048576,
+        "max_output_tokens": 8192,
+        "priority": 0,
+        "cost_input_per_1m": 0.3,
+        "cost_output_per_1m": 2.5
+      }
+    ],
+    "tool_calls": 16,
+    "catalog_cost_usd": 0.033293
+  },
+  "outputs": {
+    "01-checkout-keyerror": {
+      "title": "Checkout fails with KeyError 'total' in place_order",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "failed",
+      "category": "functional",
+      "summary": "Order placement failed 2 times between 2026-11-02T09:14:01.120000+00:00 and 2026-11-02T09:15:22.004000+00:00 due to a missing 'total' key in the cart dictionary. In the end, the user received an error when attempting to place an order.",
+      "root_cause": "A KeyError occurred because the code attempted to access a missing 'total' key in the cart dictionary during order placement.",
+      "primary_signature": "sig_78639419da314aa0",
+      "evidence": [
+        {
+          "signature": "sig_78639419da314aa0",
+          "detail": "KeyError 'total' raised in cart.py via place_order in service.py and post_order in api.py, occurring 2 times."
+        },
+        {
+          "signature": "sig_5f5a3d0221cbb4ef",
+          "detail": "Order placement failed log entries confirming the failure of order placement requests."
+        }
+      ],
+      "repro_steps": [
+        "Send a POST request to the order endpoint (post_order)",
+        "Trigger place_order with a cart payload missing the 'total' key"
+      ],
+      "affected_component": "checkout",
+      "confidence": 0.95,
+      "severity": "high"
+    },
+    "02-checkout-keyerror-repeat": {
+      "title": "Checkout fails with KeyError 'total' in place_order",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "failed",
+      "category": "functional",
+      "summary": "During the time window of 2026-11-09T18:40:11.902000+00:00 to 2026-11-09T18:40:12.017000+00:00, order placement failed 1 time due to a missing 'total' key in the cart data structure during checkout. The user ultimately received an error when attempting to place the order.",
+      "root_cause": "A KeyError occurred because the cart dictionary or object lacked the expected 'total' key when accessed in /app/checkout/cart.py during the place_order step.",
+      "primary_signature": "sig_78639419da314aa0",
+      "evidence": [
+        {
+          "signature": "sig_78639419da314aa0",
+          "detail": "KeyError 'total' raised in __getitem__ at /app/checkout/cart.py called from place_order in /app/checkout/service.py."
+        },
+        {
+          "signature": "sig_5f5a3d0221cbb4ef",
+          "detail": "Order placement failed error logged for order_id=0b9e44d1-2222-4f3a-8c1b-000000000777."
+        }
+      ],
+      "repro_steps": [
+        "Send a POST request to the order endpoint to place an order using a cart payload missing the 'total' field."
+      ],
+      "affected_component": "checkout",
+      "confidence": 1,
+      "severity": "high"
+    },
+    "03-order-npe": {
+      "title": "Order lookup fails with NullPointerException in OrderService.enrich",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "failed",
+      "category": "functional",
+      "summary": "Between 2026-11-03T11:02:44 and 2026-11-03T11:03:10, order retrieval requests failed 2 times due to a NullPointerException when attempting to invoke getCustomer() on a null order. As a result, users received request failures.",
+      "root_cause": "An unhandled NullPointerException occurs in OrderService.enrich because the order object being evaluated is null.",
+      "primary_signature": "sig_dd2c7bf3d83e9dea",
+      "evidence": [
+        {
+          "signature": "sig_dd2c7bf3d83e9dea",
+          "detail": "NullPointerException thrown in com.shop.OrderService.enrich due to null order."
+        },
+        {
+          "signature": "sig_fee68352f377bd38",
+          "detail": "OrderController logged request failure corresponding to the exception."
+        }
+      ],
+      "repro_steps": [
+        "Send a request to retrieve an order via OrderController.get"
+      ],
+      "affected_component": "com.shop.OrderService",
+      "confidence": 1.0,
+      "severity": "high"
+    },
+    "04-order-npe-variant": {
+      "title": "Order retrieval fails with NullPointerException when order ID is not found",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "failed",
+      "category": "functional",
+      "summary": "Between 2026-11-12T08:20:05.004000+00:00 and 2026-11-12T08:20:05.052000+00:00, an order retrieval request failed 1 time due to a NullPointerException when attempting to access a customer on a non-existent order. The user ultimately received an error response.",
+      "root_cause": "OrderRepository.find(long) returns null when an order is not found, and OrderService.enrich does not check for a null order before calling getCustomer().",
+      "primary_signature": "sig_42ea8dfaaabf4af6",
+      "evidence": [
+        {
+          "signature": "sig_42ea8dfaaabf4af6",
+          "detail": "NullPointerException thrown in OrderService.enrich because OrderRepository.find(long) returned null."
+        },
+        {
+          "signature": "sig_fee68352f377bd38",
+          "detail": "OrderController logged that the request failed."
+        }
+      ],
+      "repro_steps": [
+        "Send a request to OrderController to retrieve an order ID that does not exist in the repository."
+      ],
+      "affected_component": "com.shop.OrderService",
+      "confidence": 1.0,
+      "severity": "high"
+    },
+    "05-cart-render-typeerror": {
+      "title": "Cart view fails with TypeError reading 'quantity' in CartLine",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "reduced",
+      "category": "functional",
+      "summary": "Between 2026-11-04T16:31:00.500000+00:00 and 2026-11-04T16:31:00.513000+00:00, rendering the cart page failed 1 time due to a TypeError attempting to read properties of undefined. The system fell back to displaying an empty cart view.",
+      "root_cause": "A component attempted to read the 'quantity' property from an undefined cart item object during rendering.",
+      "primary_signature": "sig_f7270fcf35580567",
+      "evidence": [
+        {
+          "signature": "sig_f7270fcf35580567",
+          "detail": "TypeError indicating Cannot read properties of undefined (reading 'quantity') in CartLine component."
+        },
+        {
+          "signature": "sig_c6924d0d0c21357c",
+          "detail": "Web service encountered a render failed error."
+        }
+      ],
+      "repro_steps": [
+        "Navigate to the cart page"
+      ],
+      "affected_component": "CartLine (/srv/web/components/CartLine.js)",
+      "confidence": 0.95,
+      "severity": "medium"
+    },
+    "06-ledger-deadlock": {
+      "title": "Database deadlock detected during settlement transfer batches",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "failed",
+      "category": "data_integrity",
+      "summary": "Between 2026-11-05T02:00:01.004000+00:00 and 2026-11-05T02:12:01.410000+00:00, the system logged 4 errors (2 occurrences of database deadlocks and 2 batch settlement rollbacks). As a result, the transfer batches were aborted and scheduled for retry, leading to failed processing for the user.",
+      "root_cause": "Concurrent database transactions resulting in a deadlock during settlement processing.",
+      "primary_signature": "sig_8b1f7554088997c0",
+      "evidence": [
+        {
+          "signature": "sig_8b1f7554088997c0",
+          "detail": "Database reported a deadlock error."
+        },
+        {
+          "signature": "sig_30e2e2b3c7517ac2",
+          "detail": "Settlement service aborted the batch and rolled back the transfer."
+        }
+      ],
+      "repro_steps": [],
+      "affected_component": "settlement",
+      "confidence": 0.9,
+      "severity": "high"
+    },
+    "07-payment-go-panic": {
+      "title": "Payment service crashes due to nil pointer dereference in gateway charge",
+      "urgent_harm": "core_service_down",
+      "user_flow": "core",
+      "user_outcome": "failed",
+      "category": "crash",
+      "summary": "The payment service crashed due to a nil pointer dereference panic in the gateway client during charge processing, causing the supervisor to enter a CrashLoopBackOff state between 2026-11-06T22:05:10+00:00 and 2026-11-06T22:05:15+00:00. As a result, charges failed to be processed.",
+      "root_cause": "A runtime panic due to an invalid memory address or nil pointer dereference occurred in github.com/shop/payment/internal/gateway.(*Client).Charge.",
+      "primary_signature": "sig_0f97be74e344d289",
+      "evidence": [
+        {
+          "signature": "sig_0f97be74e344d289",
+          "detail": "Panic caused by runtime error: invalid memory address or nil pointer dereference in gateway Client Charge."
+        },
+        {
+          "signature": "sig_4d66c61299415c44",
+          "detail": "Supervisor reports payment-svc exited with code 2 and is restarting."
+        },
+        {
+          "signature": "sig_91a94a55043c3ae6",
+          "detail": "Supervisor reports payment-svc is in CrashLoopBackOff and charges are not being processed."
+        }
+      ],
+      "repro_steps": [
+        "Trigger a charge request handled by main.handleCharge"
+      ],
+      "affected_component": "github.com/shop/payment/internal/gateway",
+      "confidence": 1.0,
+      "severity": "critical"
+    },
+    "08-api-gateway-502": {
+      "title": "Search API returns HTTP 502 Bad Gateway in POST /api/search",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "failed",
+      "category": "availability",
+      "summary": "The search service encountered 3 HTTP 502 errors on POST /api/search between 2026-11-07T13:00:01+00:00 and 2026-11-07T13:00:09+00:00, resulting in failed requests for users.",
+      "root_cause": "The backend service handling search requests failed or was unreachable, returning HTTP 502 Bad Gateway.",
+      "primary_signature": "sig_f4e098e0c7a3c948",
+      "evidence": [
+        {
+          "signature": "sig_f4e098e0c7a3c948",
+          "detail": "Received 3 HTTP 502 errors for POST /api/search."
+        }
+      ],
+      "repro_steps": [
+        "Send a POST request to /api/search"
+      ],
+      "affected_component": "api-gateway",
+      "confidence": 0.9,
+      "severity": "high"
+    },
+    "09-auth-expired-token-accepted": {
+      "title": "Expired tokens accepted on admin routes due to disabled token expiration check",
+      "urgent_harm": "security_exposed",
+      "user_flow": "core",
+      "user_outcome": "worked",
+      "category": "security",
+      "summary": "Between 2026-11-08T07:45:00+00:00 and 2026-11-08T07:46:12+00:00, expired authentication tokens were accepted a total of 2 times for admin routes (/admin/users and /admin/roles) because token expiration verification (verify_exp) was disabled in the configuration.",
+      "root_cause": "The authentication configuration has token expiration checking (verify_exp) disabled, allowing expired tokens to be accepted on protected admin routes.",
+      "primary_signature": "sig_15fe4a2749cd2ced",
+      "evidence": [
+        {
+          "signature": "sig_15fe4a2749cd2ced",
+          "detail": "Accepted an expired token for the admin route /admin/users because verify_exp is disabled in config."
+        },
+        {
+          "signature": "sig_481d0e14d3c7eb23",
+          "detail": "Accepted an expired token for the admin route /admin/roles because verify_exp is disabled in config."
+        }
+      ],
+      "repro_steps": [
+        "Send a request to /admin/users using an expired authentication token.",
+        "Send a request to /admin/roles using an expired authentication token."
+      ],
+      "affected_component": "auth",
+      "confidence": 1.0,
+      "severity": "critical"
+    },
+    "10-search-slow-queries": {
+      "title": "Search queries fail with timeout after 5000ms on index products_v3",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "slow",
+      "category": "performance",
+      "summary": "Product search queries experienced slow response times and timeouts, with 2 errors occurring due to queries timing out after 5000ms on index products_v3 between 2026-11-10T10:00:00.001000+00:00 and 2026-11-10T10:00:20.002000+00:00. Users experienced slow responses or search failures.",
+      "root_cause": "Product search queries are exceeding the 5000ms timeout threshold on the products_v3 index.",
+      "primary_signature": "sig_cf7d283a5990d07f",
+      "evidence": [
+        {
+          "signature": "sig_cf7d283a5990d07f",
+          "detail": "Query timed out after 5000ms on index=products_v3, occurring twice."
+        }
+      ],
+      "repro_steps": [
+        "Perform product search queries against the search service using index products_v3"
+      ],
+      "affected_component": "search",
+      "confidence": 0.95,
+      "severity": "medium"
+    },
+    "11-deprecation-warnings": {
+      "title": "System logs show deprecated configuration key and library usage",
+      "urgent_harm": "none",
+      "user_flow": "non_core",
+      "user_outcome": "worked",
+      "category": "other",
+      "summary": "The system generated two warning messages between 2026-11-11T09:00:00.100000+00:00 and 2026-11-11T09:00:01.010000+00:00 concerning a deprecated configuration key and a deprecated library. There are no errors present, and normal operations worked successfully.",
+      "root_cause": null,
+      "primary_signature": null,
+      "evidence": [],
+      "repro_steps": [],
+      "affected_component": null,
+      "confidence": 1.0,
+      "severity": "low"
+    },
+    "12-mailer-missing-config": {
+      "title": "Email notifications fail due to missing required SMTP_HOST setting",
+      "urgent_harm": "none",
+      "user_flow": "non_core",
+      "user_outcome": "failed",
+      "category": "configuration",
+      "summary": "Between 2026-11-13T12:00:00 and 2026-11-13T12:10:00, order confirmation emails failed because the required setting SMTP_HOST was missing, causing email notifications to be disabled and dropping a total of 23 emails across 3 error occurrences. Users ultimately failed to receive their order confirmation emails.",
+      "root_cause": "The system configuration lacks the required SMTP_HOST setting, which disables email notifications and causes order confirmation emails to be dropped.",
+      "primary_signature": "sig_abb3387a9eb8d597",
+      "evidence": [
+        {
+          "signature": "sig_abb3387a9eb8d597",
+          "detail": "Dropped order confirmation emails because email notifications are disabled."
+        },
+        {
+          "signature": "sig_01f515f36f6afb28",
+          "detail": "Missing required setting SMTP_HOST causing email notifications to be disabled."
+        }
+      ],
+      "repro_steps": [],
+      "affected_component": "notify",
+      "confidence": 0.95,
+      "severity": "medium"
+    },
+    "13-empty": {
+      "title": "No errors found in empty log artifact",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "worked",
+      "category": "other",
+      "summary": "The log artifact provided is empty, containing no errors, warnings, or log entries.",
+      "root_cause": null,
+      "primary_signature": null,
+      "evidence": [],
+      "repro_steps": [],
+      "affected_component": null,
+      "confidence": 1.0,
+      "severity": "low"
+    },
+    "14-pricing-typeerror-jsonl": {
+      "title": "Pricing quote fails with TypeError reading 'quantity' in discounts.js",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "reduced",
+      "category": "functional",
+      "summary": "Price calculation failed twice between 2026-11-14T15:00:00+00:00 and 2026-11-14T15:00:03+00:00 with a TypeError trying to read property 'quantity' of undefined. The system recovered by serving a cached price.",
+      "root_cause": "A TypeError occurs when applyDiscount tries to read the 'quantity' property from an undefined object during the pricing quote generation.",
+      "primary_signature": "sig_71ffcc4b1647d749",
+      "evidence": [
+        {
+          "signature": "sig_71ffcc4b1647d749",
+          "detail": "TypeError: Cannot read properties of undefined (reading 'quantity') in applyDiscount within discounts.js, called from quote.js."
+        }
+      ],
+      "repro_steps": [
+        "Invoke the pricing quote function which triggers quote (/srv/pricing/quote.js) and applyDiscount (/srv/pricing/discounts.js)."
+      ],
+      "affected_component": "pricing",
+      "confidence": 0.95,
+      "severity": "medium"
+    },
+    "15-shipping-rates-fallback": {
+      "title": "Shipping rate lookup fails with CarrierTimeoutError in quote",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "reduced",
+      "category": "integration",
+      "summary": "Between 2026-11-15T11:20:03.100000+00:00 and 2026-11-15T11:21:40.222000+00:00, live rate lookup failed 2 times due to carrier timeouts. Standard flat rates were successfully used as a fallback, and delivery options were still offered to users.",
+      "root_cause": "External shipping carrier service did not respond within the 3000ms timeout threshold, causing CarrierTimeoutError.",
+      "primary_signature": "sig_05c76c76bad15eca",
+      "evidence": [
+        {
+          "signature": "sig_05c76c76bad15eca",
+          "detail": "CarrierTimeoutError raised when the carrier did not answer within 3000ms during live rates lookup."
+        },
+        {
+          "signature": "sig_9313bf24ee8f8715",
+          "detail": "Error log recording that the live rate lookup failed."
+        }
+      ],
+      "repro_steps": [
+        "Trigger a shipping quote calculation which requests live rates from the carrier."
+      ],
+      "affected_component": "shipping",
+      "confidence": 0.95,
+      "severity": "medium"
+    },
+    "16-search-fallback-fails": {
+      "title": "Search fails with IndexUnavailableException when primary index is unreachable",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "failed",
+      "category": "availability",
+      "summary": "Between 2026-11-16T08:05:10.010000+00:00 and 2026-11-16T08:05:10.932000+00:00, the search service encountered 4 errors, including an IndexUnavailableException because the primary index was not reachable. The fallback to the replica index also failed to return results, resulting in the GET /api/search endpoint responding with a 503 status.",
+      "root_cause": "The primary search index is unreachable (IndexUnavailableException) and the replica search index query also failed to return results.",
+      "primary_signature": "sig_aefdd910dd40c9d2",
+      "evidence": [
+        {
+          "signature": "sig_aefdd910dd40c9d2",
+          "detail": "IndexUnavailableException raised stating primary index is not reachable."
+        },
+        {
+          "signature": "sig_206a726378c6ae25",
+          "detail": "Primary index query failed error log."
+        },
+        {
+          "signature": "sig_e856942114f6cc0a",
+          "detail": "Replica index query failed; no results returned."
+        },
+        {
+          "signature": "sig_f15509dd14c01bf3",
+          "detail": "GET /api/search responded 503."
+        }
+      ],
+      "repro_steps": [
+        "Send a GET request to /api/search when the primary and replica search indices are unreachable."
+      ],
+      "affected_component": "com.shop.search.IndexClient",
+      "confidence": 0.95,
+      "severity": "high"
+    }
+  }
+}

@@ -97,6 +97,7 @@ class InlineDispatcher(RunDispatcher):
         litellm_client = LiteLLMClient.from_settings(app_settings)
         policy = ProviderPolicy.from_settings(app_settings)
         resolver = ModelResolver(policy)
+        from qa_agentos.modules.api_tests.engine import test_engines
         from qa_agentos.modules.runs.output import run_output_sink
 
         return cls(
@@ -104,6 +105,7 @@ class InlineDispatcher(RunDispatcher):
             litellm_client=litellm_client,
             model_resolver=resolver,
             output_sink=run_output_sink,
+            test_engines=test_engines(app_settings),
         )
 
     def is_in_flight(self, run_id: uuid.UUID) -> bool:

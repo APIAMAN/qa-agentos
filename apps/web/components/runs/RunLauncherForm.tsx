@@ -11,8 +11,9 @@ import { Alert } from "@/components/ui/Feedback";
 import { Field, Input, Select, Textarea } from "@/components/ui/Field";
 import { ApiError, errorMessage, readJson } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { buildInput, fieldKind, fieldLabel, initialValues, serverFieldErrors, type FormValue, type FormValues } from "@/lib/schemaForm";
+import { buildInput, fieldKind, fieldLabel, initialValues, isRequired, orderedProperties, serverFieldErrors, type FormValue, type FormValues } from "@/lib/schemaForm";
 import type { Agent, JsonSchema, Run } from "@/lib/types";
+import { ApiSpecPicker, OperationsPicker, TargetPicker } from "./ApiTestPickers";
 import { LogArtifactPicker } from "./LogArtifactPicker";
 
 function SchemaField({
@@ -20,6 +21,7 @@ function SchemaField({
   schema,
   required,
   value,
+  values,
   error,
   onChange,
 }: {
@@ -27,6 +29,8 @@ function SchemaField({
   schema: JsonSchema;
   required: boolean;
   value: FormValue;
+  /** Of the whole form: some fields offer choices that depend on another one. */
+  values: FormValues;
   error?: string;
   onChange: (value: FormValue) => void;
 }) {
@@ -80,6 +84,9 @@ function SchemaField({
     <Field label={label} hint={schema.description} error={error} required={required}>
       {(field) => {
         if (name === "log_artifact_id") return <LogArtifactPicker field={field} value={text} onChange={onChange} />;
+        if (name === "target_id") return <TargetPicker field={field} value={text} onChange={onChange} />;
+        if (name === "api_spec_id") return <ApiSpecPicker field={field} value={text} onChange={onChange} />;
+        if (name === "operations" && "api_spec_id" in values) return <OperationsPicker field={field} specId={String(values.api_spec_id)} value={text} onChange={onChange} />;
         if (kind === "enum") {
           return (
             <Select {...field} value={text} onChange={(e) => onChange(e.target.value)}>
@@ -164,7 +171,8 @@ export function RunLauncherForm({ agents, initialSlug, preset }: { agents: Agent
     }
   };
 
-  const properties = Object.entries(agent.input_schema?.properties ?? {});
+  // A saved suite is started from its own page, so its field shows only when it is already filled in.
+  const properties = orderedProperties(agent.input_schema).filter(([key]) => key !== "suite_id" || preset.suite_id);
   return (
     <form noValidate onSubmit={handleSubmit} className="space-y-6">
       <Card>
@@ -209,11 +217,13 @@ export function RunLauncherForm({ agents, initialSlug, preset }: { agents: Agent
               key={`${agent.slug}.${key}`}
               name={key}
               schema={schema}
-              required={agent.input_schema?.required?.includes(key) ?? false}
+              required={isRequired(agent.input_schema, key)}
               value={values[key]}
+              values={values}
               error={errors[key]}
               onChange={(value) => {
-                setValues((prev) => ({ ...prev, [key]: value }));
+                // Another description has other operations.
+                setValues((prev) => ({ ...prev, ...(key === "api_spec_id" && "operations" in prev && { operations: "" }), [key]: value }));
                 setErrors(({ [key]: _fixed, ...rest }) => rest);
               }}
             />

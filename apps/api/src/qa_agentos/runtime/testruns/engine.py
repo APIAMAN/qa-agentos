@@ -88,11 +88,37 @@ class PlanRejectedError(Exception):
         self.problems: List[str] = list(problems)
 
 
+class EngineInputError(Exception):
+    """The run's input does not lead to a plan, and the model cannot fix that. The message is shown to users."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+@dataclass(frozen=True)
+class BoundRun:
+    """An engine with everything that the input of one run refers to."""
+
+    engine: TestEngine
+    #: What the graph works with. A saved plan is under ``SAVED_PLAN_INPUT``.
+    input_payload: Mapping[str, Any]
+
+
 class TestEngine(Protocol):
     __test__: ClassVar[bool] = False
 
     @property
     def engine(self) -> Engine: ...
+
+    async def bind(self, session: AsyncSession, project_id: uuid.UUID, input_payload: Mapping[str, Any]) -> BoundRun:
+        """Load what the input refers to. Everything below is called on the engine this returns.
+
+        Must give the same for every attempt of a run. Raises :class:`EngineInputError`.
+        """
+
+    def planning_input(self, input_payload: Mapping[str, Any], target: TestTarget) -> Mapping[str, Any]:
+        """What the model is told to plan from. Never credential values. Raises :class:`EngineInputError`."""
 
     @property
     def plan_schema(self) -> Dict[str, Any]:

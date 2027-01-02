@@ -8,6 +8,7 @@ from typing import Dict, List, Optional, Tuple
 from qa_agentos.models.domain import Run, TestCaseResult, TestExecution
 from qa_agentos.modules.test_results.schemas import CaseResultStatus, CaseView, ExecutionView
 from qa_agentos.runtime.events import TERMINAL_STATUSES
+from qa_agentos.runtime.testruns.records import find_execution
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -58,6 +59,13 @@ async def load_executions(db: AsyncSession, run: Run) -> List[ExecutionView]:
         )
         for row in rows
     ]
+
+
+async def load_notes(db: AsyncSession, run_id: uuid.UUID) -> List[str]:
+    """What the plan says it leaves out. Only engines that write such notes have them."""
+    step = await find_execution(db, run_id)
+    notes = step.input_data["request"]["plan"]["body"].get("notes") if step is not None else None
+    return [str(note) for note in notes] if isinstance(notes, list) else []
 
 
 async def load_cases(

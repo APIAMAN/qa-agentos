@@ -60,6 +60,8 @@ class TestResultsResponse(BaseModel):
     run_id: uuid.UUID
     #: Oldest first. Empty if the run has not started any tests.
     executions: List[ExecutionView]
+    #: What the tests do not cover, and why.
+    notes: List[str] = []
     #: Cases of the latest execution, in plan order.
     items: List[CaseView]
     total: int

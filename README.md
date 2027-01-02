@@ -11,7 +11,7 @@
 | M2 Agent Console and Approvals | Complete, on `main` |
 | M3-R Run reliability and recovery ([docs/m3/M3_RELIABILITY.md](docs/m3/M3_RELIABILITY.md)) | Complete, on `main` |
 | M3 Bug Analyzer, reports, agent evals ([docs/m3/PLAN.md](docs/m3/PLAN.md)) | Implemented, CI green; merged (PR #15). AC1-AC4 verified; AC1 and AC4 on a real model with agent 2.1.1 ([docs/m3/EVALS.md](docs/m3/EVALS.md)) |
-| M4 | Next milestone; not started |
+| M4 API testing from OpenAPI descriptions, saved suites ([docs/m4/API_TESTING.md](docs/m4/API_TESTING.md)) | Implemented; not yet evaluated on a real model |
 
 Not production-ready: see the known limitations in the M3 documents.
 - For complete architecture details, read [`docs/research/QA_AGENTOS_ARCHITECTURE.md`](docs/research/QA_AGENTOS_ARCHITECTURE.md).

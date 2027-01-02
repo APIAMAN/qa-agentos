@@ -17,6 +17,11 @@ on:
       - "apps/api/src/qa_agentos/runtime/gateway/**"
       - "apps/api/src/qa_agentos/runtime/graph/**"
       - "apps/api/src/qa_agentos/modules/bugs/**"
+      - "apps/api/src/qa_agentos/modules/api_specs/**"
+      - "apps/api/src/qa_agentos/modules/api_tests/**"
+      - "apps/api/src/qa_agentos/runtime/testruns/**"
+      - "apps/api/src/qa_agentos/runner/**"
+      - "examples/**"
       - ".github/workflows/agent-evals.yml"
   push:
     branches: [main]
@@ -32,6 +37,11 @@ on:
       - "apps/api/src/qa_agentos/runtime/gateway/**"
       - "apps/api/src/qa_agentos/runtime/graph/**"
       - "apps/api/src/qa_agentos/modules/bugs/**"
+      - "apps/api/src/qa_agentos/modules/api_specs/**"
+      - "apps/api/src/qa_agentos/modules/api_tests/**"
+      - "apps/api/src/qa_agentos/runtime/testruns/**"
+      - "apps/api/src/qa_agentos/runner/**"
+      - "examples/**"
       - ".github/workflows/agent-evals.yml"
   workflow_dispatch:
 
@@ -74,6 +84,9 @@ jobs:
       - name: Reference gate (parser + dataset + scoring; fails on drift)
         run: uv run --project evals --locked python evals/run.py --mode reference --out evals/results/reference.json
 
+      - name: API Tester reference gate (plans, routine cases and verdicts on the demo shop)
+        run: uv run --project evals --locked python evals/api_tester.py --mode reference --out evals/results/api-tester-reference.json
+
       - name: Live evaluation is refused under CI (no model call possible)
         run: |
           set +e
@@ -81,6 +94,11 @@ jobs:
           code=$?
           set -e
           if [ "$code" -ne 2 ]; then echo "::error::live evaluation was not refused under CI (exit $code)"; exit 1; fi
+          set +e
+          uv run --project evals --locked python evals/api_tester.py --mode live --allow-live --out evals/results/live-refused.json
+          code=$?
+          set -e
+          if [ "$code" -ne 2 ]; then echo "::error::live API Tester evaluation was not refused under CI (exit $code)"; exit 1; fi
 
       - name: Upload results
         if: always()

@@ -25,7 +25,7 @@ export function LogArtifactPicker({ value, onChange, field }: { value: string; o
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const stored = [log, text, json].flatMap((s) => s.data?.items ?? []).filter((a) => !uploaded.some((u) => u.id === a.id));
+  const stored = [log, text, json].flatMap((s) => s.data?.items ?? []).filter((a) => !a.sensitive && !uploaded.some((u) => u.id === a.id));
   const options = [...uploaded, ...stored].sort((a, b) => b.created_at.localeCompare(a.created_at));
   const selected = options.find((a) => a.id === value);
   const incomplete = [log, text, json].some((s) => s.data && s.data.total > s.data.items.length);

@@ -26,12 +26,14 @@ ENABLE_PROBE = "RUNNER_ENABLE_PROBE"
 
 
 def engines(environment: Mapping[str, str] = os.environ) -> Dict[Engine, RunnerEngine]:
-    """The HTTP engine comes with M4. Until then there is only the probe, for testing the platform."""
+    """The browser engine comes with M5. The probe replaces the HTTP engine, for testing the platform."""
     if environment.get(ENABLE_PROBE, "").strip().lower() in ("1", "true", "yes", "on"):
         from qa_agentos.runner.probe import run_probe
 
         return {Engine.HTTP: run_probe}
-    return {}
+    from qa_agentos.runner.http_engine import run_http
+
+    return {Engine.HTTP: run_http}
 
 
 async def run_engine(

@@ -417,7 +417,7 @@ def test_service_does_not_start_without_a_good_token(token):
 async def test_probe_is_off_by_default(tmp_path):
     async with runner(tmp_path, RUNNER_ENABLE_PROBE="") as r:
         with pytest.raises(RunnerNotAvailableError, match="ENGINE_NOT_AVAILABLE"):
-            await r.client().execute(cases(case("c", "http://shop.example.com")))
+            await r.client().execute(cases(case("c", "http://shop.example.com"), engine=Engine.BROWSER))
 
 
 @pytest.mark.parametrize("answer", [b"", b"\n\n", b'\n{"result": "{}"', b'{"result": null, "error": null}\n', b"[]\n"])

@@ -23,6 +23,7 @@ from qa_agentos.core.database import AsyncSessionLocal
 from qa_agentos.core.errors import APIError
 from qa_agentos.core.logging import setup_logging
 from qa_agentos.models.domain import Run
+from qa_agentos.modules.api_tests.engine import test_engines
 from qa_agentos.modules.bugs.tools import make_tool_implementations
 from qa_agentos.modules.runs.output import run_output_sink, run_output_transform
 from qa_agentos.modules.runs.pools import AGENT_POOL, API_POOL, BROWSER_POOL
@@ -105,7 +106,9 @@ async def agent_run_task(input_data: AgentRunInput, ctx: Context) -> Dict[str, A
 )
 async def api_test_run_task(input_data: AgentRunInput, ctx: Context) -> Dict[str, Any]:
     """Durable execution task for runs of the ``api`` pool."""
-    return await execute_agent_run(input_data.model_dump(), ctx, session_factory=AsyncSessionLocal)
+    return await execute_agent_run(
+        input_data.model_dump(), ctx, session_factory=AsyncSessionLocal, test_engines=test_engines(settings)
+    )
 
 
 @hatchet.task(

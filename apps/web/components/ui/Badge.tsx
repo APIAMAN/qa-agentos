@@ -35,6 +35,11 @@ const STATUS: Record<string, { label: string; tone: Tone }> = {
   approved: { label: "Approved", tone: "success" },
   rejected: { label: "Rejected", tone: "danger" },
   passed: { label: "Passed", tone: "success" },
+  passed_with_repair: { label: "Passed with repair", tone: "warning" },
+  error: { label: "Error", tone: "orange" },
+  skipped: { label: "Skipped", tone: "neutral" },
+  timed_out: { label: "Timed out", tone: "danger" },
+  interrupted: { label: "Interrupted", tone: "warning" },
   inconclusive: { label: "Inconclusive", tone: "warning" },
 };
 

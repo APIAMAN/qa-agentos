@@ -8,6 +8,7 @@ See docs/adr/ADR-006-test-run-graph.md.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import uuid
 from dataclasses import dataclass
@@ -36,13 +37,14 @@ from qa_agentos.execution_contracts import (
 )
 from qa_agentos.models.domain import Run, RunStep
 from qa_agentos.runtime.events import RunSupersededError, utc_now
-from qa_agentos.runtime.graph.nodes import finalize_node, generate_node, prepare_node
+from qa_agentos.runtime.graph.nodes import finalize_node, format_user_prompt, generate_node, prepare_node
 from qa_agentos.runtime.graph.state import AgentState
 from qa_agentos.runtime.guard import RunGuard, RunStoppedError
 from qa_agentos.runtime.testruns.approval import approval_text, one_line, require_approval
 from qa_agentos.runtime.testruns.engine import (
     CredentialsUnavailableError,
     EngineFailedError,
+    EngineInputError,
     EngineNotStartedError,
     PlanRejectedError,
     TargetStore,
@@ -105,7 +107,7 @@ def _failed(code: str, message: str, **details: Any) -> Dict[str, Any]:
     return {"status": "failed", "error_code": code, "error_message": message, "error_details": details}
 
 
-def _check(engine: TestEngine, document: Optional[Dict[str, Any]], target: TestTarget) -> TestPlan:
+async def _check(engine: TestEngine, document: Optional[Dict[str, Any]], target: TestTarget) -> TestPlan:
     """The exact plan to run, or :class:`PlanRejectedError` with everything that is wrong."""
     if not isinstance(document, dict):
         raise PlanRejectedError(["The plan is not a JSON object."])
@@ -113,7 +115,8 @@ def _check(engine: TestEngine, document: Optional[Dict[str, Any]], target: TestT
     if errors:
         raise PlanRejectedError([f"/{'/'.join(str(p) for p in e.path)}: {e.message[:500]}" for e in errors[:_MAX_PROBLEMS]])
     try:
-        return engine.check_plan(document, target)
+        # In a thread: a large plan takes seconds, and the run must keep showing that it is alive.
+        return await asyncio.to_thread(engine.check_plan, document, target)
     except ValidationError as exc:
         raise PlanRejectedError(
             [f"/{'/'.join(str(p) for p in e['loc'])}: {e['msg']}" for e in exc.errors(include_input=False)][:_MAX_PROBLEMS]
@@ -147,6 +150,13 @@ async def prepare(state: TestRunState, config: RunnableConfig) -> Dict[str, Any]
     updates["target"] = target.model_dump(mode="json")
     if input_payload.get(SAVED_PLAN_INPUT) is not None:
         updates["plan_document"] = input_payload[SAVED_PLAN_INPUT]
+        return updates
+    try:
+        planning_input = await asyncio.to_thread(ctx.engine.planning_input, input_payload, target)
+    except EngineInputError as exc:
+        return {**updates, **_failed(exc.code, str(exc))}
+    system = [message for message in updates.get("messages", []) if message["role"] == "system"]
+    updates["messages"] = [*system, {"role": "user", "content": format_user_prompt(dict(planning_input))}]
     return updates
 
 
@@ -167,7 +177,7 @@ async def plan(state: TestRunState, config: RunnableConfig) -> Dict[str, Any]:
 async def check_plan(state: TestRunState, config: RunnableConfig) -> Dict[str, Any]:
     ctx = _context(config)
     try:
-        checked = _check(ctx.engine, state.get("plan_document"), TestTarget.model_validate_json(_json(state["target"])))
+        checked = await _check(ctx.engine, state.get("plan_document"), TestTarget.model_validate_json(_json(state["target"])))
     except PlanRejectedError as exc:
         problems = exc.problems
     else:
@@ -210,7 +220,7 @@ async def approval_gate(state: TestRunState, config: RunnableConfig) -> Dict[str
     # anything relevant changed, so does the hash, and the old approval no longer counts.
     try:
         target = await ctx.targets.load_target(ctx.session, ctx.run.project_id, state.get("input_payload") or {})
-        checked = _check(ctx.engine, state.get("plan_document"), target)
+        checked = await _check(ctx.engine, state.get("plan_document"), target)
     except TargetUnavailableError as exc:
         return _failed("TARGET_UNAVAILABLE", str(exc))
     except PlanRejectedError as exc:

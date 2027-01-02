@@ -11,7 +11,7 @@ export function fieldKind(key: string, schema: JsonSchema): FieldKind {
   if (type === "array" && schema.items?.enum) return "multi";
   if (type === "boolean") return "boolean";
   if (type === "number" || type === "integer") return "number";
-  if (type === "string") return ["requirements", "context", "specification", "description"].includes(key) ? "multiline" : "text";
+  if (type === "string") return ["requirements", "context", "specification", "description", "instructions"].includes(key) ? "multiline" : "text";
   return "json";
 }
 
@@ -52,7 +52,23 @@ export function buildInput(schema: JsonSchema | null, values: FormValues): { inp
       input[key] = value;
     }
   }
+  // Of several alternatives, the first is the one the form asks for.
+  const alternatives = schema?.oneOf?.map((option) => option.required ?? []) ?? [];
+  if (alternatives.length > 0 && !alternatives.some((keys) => keys.every((key) => key in input || key in errors))) {
+    for (const key of alternatives[0]) errors[key] = "This field is required.";
+  }
   return { input, errors };
+}
+
+export function orderedProperties(schema: JsonSchema | null): [string, JsonSchema][] {
+  const order = schema?.["x-order"] ?? [];
+  const position = (key: string) => (order.includes(key) ? order.indexOf(key) : order.length);
+  return Object.entries(schema?.properties ?? {}).sort(([a], [b]) => position(a) - position(b));
+}
+
+/** Required in the form: always, or as part of the first alternative. */
+export function isRequired(schema: JsonSchema | null, key: string): boolean {
+  return Boolean(schema?.required?.includes(key) || schema?.oneOf?.[0]?.required?.includes(key));
 }
 
 /** Field errors from the API's 422 answer, whose details are `{path, message}` entries. */

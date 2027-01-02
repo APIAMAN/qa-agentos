@@ -42,6 +42,7 @@ from qa_agentos.runtime.events import utc_now
 from qa_agentos.runtime.executor import RunExecutor
 from qa_agentos.runtime.guard import RunGuard, RunStoppedError
 from qa_agentos.runtime.testruns import (
+    BoundRun,
     EngineFailedError,
     EngineNotStartedError,
     ExecutionOutput,
@@ -131,6 +132,12 @@ class FakeEngine:
 
     async def load_credentials(self, session: Any, target_id: uuid.UUID, expires_at: Any) -> Any:
         return ()
+
+    async def bind(self, session: Any, project_id: uuid.UUID, input_payload: Mapping[str, Any]) -> BoundRun:
+        return BoundRun(self, input_payload)
+
+    def planning_input(self, input_payload: Mapping[str, Any], target: TestTarget) -> Mapping[str, Any]:
+        return input_payload
 
     def check_plan(self, document: Mapping[str, Any], target: TestTarget) -> TestPlan:
         bad = [c["id"] for c in document["cases"] if not target.policy.allows_method(c["method"])]

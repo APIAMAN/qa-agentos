@@ -48,8 +48,8 @@ the API with a login. A file that is damaged, missing or cannot be stored never 
 its reason in the output of the execution step. The recorded checksum is that of the stored file, because the checksum of
 the original would help to guess the password that was removed.
 
-**Engines.** The API test engine comes with M4. Until then the image has only a probe that compares status codes, and it
-is off unless `RUNNER_ENABLE_PROBE` is set. Engines use `TargetClient`, which checks the address and method of every
+**Engines.** The API test engine is described in [ADR-010](ADR-010-api-tests.md). A probe that only compares status codes
+is for tests of the runner itself; it is off unless `RUNNER_ENABLE_PROBE` is set. Engines use `TargetClient`, which checks the address and method of every
 request. The proxy cannot do that for HTTPS.
 
 ## Alternatives

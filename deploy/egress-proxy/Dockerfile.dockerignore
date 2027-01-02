@@ -1,0 +1,6 @@
+*
+!deploy/egress-proxy/requirements.txt
+!apps/api/src/qa_agentos/__init__.py
+!apps/api/src/qa_agentos/execution_contracts
+!apps/api/src/qa_agentos/egress
+**/__pycache__

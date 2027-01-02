@@ -5,9 +5,11 @@ from __future__ import annotations
 import asyncio
 import os
 import sys
+from pathlib import Path
 
 from qa_agentos.execution_contracts import ExecutionRequest, ExecutionResult
 from qa_agentos.runner.engine import engines, run_engine
+from qa_agentos.runner.files import JobFiles
 from qa_agentos.runner.isolation import confine_job
 from qa_agentos.runner.protocol import JobInput
 from qa_agentos.runner.target import TargetClient
@@ -16,7 +18,7 @@ from qa_agentos.runner.target import TargetClient
 async def _run(job: JobInput) -> ExecutionResult:
     request = ExecutionRequest.from_json(job.request.get_secret_value())
     async with TargetClient(request, job.proxy_url, job.egress_pass) as client:
-        return await run_engine(engines()[request.engine], request, client)
+        return await run_engine(engines()[request.engine], request, client, JobFiles(Path.cwd(), request.limits))
 
 
 def main() -> None:

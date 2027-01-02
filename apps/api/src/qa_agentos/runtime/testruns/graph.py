@@ -12,7 +12,7 @@ import json
 import uuid
 from dataclasses import dataclass
 from datetime import timedelta
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 import jsonschema
 from langchain_core.runnables import RunnableConfig
@@ -50,6 +50,7 @@ from qa_agentos.runtime.testruns.engine import (
     TestEngine,
     TestTarget,
 )
+from qa_agentos.runtime.testruns.files import STORE_SECONDS, ExecutionFiles, discard_files, store_files
 from qa_agentos.runtime.testruns.records import (
     find_execution,
     finish_execution,
@@ -64,7 +65,7 @@ from qa_agentos.runtime.testruns.verdict import build_report, unknown_result
 logger = get_logger(__name__)
 
 #: The engine must stop at ``limits.job_timeout_ms`` itself; this is how long it may take to report that.
-JOB_TIMEOUT_GRACE_SECONDS = 30.0
+JOB_TIMEOUT_GRACE_SECONDS = 60.0
 _MAX_PROBLEMS = 50
 #: Error code of an execution that was recorded, but that the engine never started.
 NOT_STARTED = "ENGINE_NOT_STARTED"
@@ -311,11 +312,14 @@ async def execute(state: TestRunState, config: RunnableConfig) -> Dict[str, Any]
         titles={case_id: one_line(ctx.engine.describe_case(checked, case_id)) for case_id in checked.case_ids},
     )
     result = None
+    received: Mapping[str, bytes] = {}
     crashed: Optional[str] = None
     not_started = False
     try:
-        result = redact_result(await ctx.guard(ctx.engine.execute(request), timeout=timeout), request)
+        output = await ctx.guard(ctx.engine.execute(request), timeout=timeout)
+        result = redact_result(output.result, request)
         result.check_against(request)
+        received = output.files
     except (RunStoppedError, RunSupersededError):
         raise
     except TimeoutError:
@@ -343,8 +347,39 @@ async def execute(state: TestRunState, config: RunnableConfig) -> Dict[str, Any]
         await finish_execution(ctx.session, ctx.run, step, ctx.attempt, error=error)
         raise EngineFailedError(f"The test engine failed ({crashed})")
     assert result is not None
-    await finish_execution(ctx.session, ctx.run, step, ctx.attempt, result=result)
+    files = ExecutionFiles()
+    if result.artifacts:
+        try:
+            await _store_files(ctx, request, result, received, files)
+        except BaseException:
+            await discard_files(files)
+            raise
+        result = result.model_copy(update={"artifacts": tuple(file.reference for file in files.stored)})
+    try:
+        await finish_execution(ctx.session, ctx.run, step, ctx.attempt, result=result, files=files)
+    except (RunStoppedError, RunSupersededError):
+        # Certainly not committed. After any other error the rows may exist, so the files stay.
+        await discard_files(files)
+        raise
     return _outcome(request, result, step_number)
+
+
+async def _store_files(
+    ctx: TestRunContext,
+    request: ExecutionRequest,
+    result: ExecutionResult,
+    received: Mapping[str, bytes],
+    files: ExecutionFiles,
+) -> None:
+    """The results are known by now, so nothing but the end of the run may stop them from being saved."""
+    try:
+        await ctx.guard(store_files(request, result, received, ctx.run.project_id, files), timeout=STORE_SECONDS)
+    except (RunStoppedError, RunSupersededError):
+        raise
+    except Exception as exc:
+        logger.error("Files of a test execution were not stored", run_id=str(ctx.run.id), error_type=type(exc).__name__)
+        known = {file.reference.name for file in files.stored} | {problem["name"] for problem in files.problems}
+        files.problems += [{"name": a.name, "reason": "could not be stored"} for a in result.artifacts if a.name not in known]
 
 
 async def _refuse(ctx: TestRunContext, earlier: Optional[RunStep], code: str, message: str) -> Dict[str, Any]:

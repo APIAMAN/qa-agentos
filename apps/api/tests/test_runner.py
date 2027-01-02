@@ -14,7 +14,7 @@ import uuid
 from contextlib import asynccontextmanager
 from datetime import timedelta
 from pathlib import Path
-from typing import Any, AsyncIterator, Dict, List, Optional
+from typing import Any, AsyncIterator, Dict, List, Mapping, Optional
 
 import httpx
 import pytest
@@ -23,6 +23,7 @@ import yaml
 from pydantic import SecretStr
 from qa_agentos.core.config import Settings
 from qa_agentos.execution_contracts import (
+    ArtifactType,
     CaseStatus,
     CredentialKind,
     Engine,
@@ -36,11 +37,13 @@ from qa_agentos.execution_contracts import (
     TestPlan,
 )
 from qa_agentos.execution_contracts.request import MAX_ARTIFACT_BYTES
+from qa_agentos.runner.files import MAX_JOB_BYTES, JobFiles
 from qa_agentos.runner.isolation import JOB_MEMORY_BYTES
-from qa_agentos.runner.protocol import EXECUTIONS_PATH, PASS_HEADER
+from qa_agentos.runner.protocol import EXECUTIONS_PATH, PASS_HEADER, Outcome, SentFile
 from qa_agentos.runtime.events import utc_now
 from qa_agentos.runtime.testruns import EngineNotStartedError
 from qa_agentos.runtime.testruns.runner_client import RunnerClient, RunnerLostError, RunnerNotAvailableError
+from qa_agentos.runtime.testruns.verdict import unknown_result
 from test_egress_proxy import KEY, OK, Setup, running
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -51,8 +54,8 @@ PASSWORD = "MARKED-target-password"
 HOSTILE = '''
 import asyncio, json, os, subprocess, sys
 import qa_agentos.runner.probe as probe
-from qa_agentos.execution_contracts import AssertionResult, CaseResult, CaseStatus
-async def run(request, client, report):
+from qa_agentos.execution_contracts import ArtifactType, AssertionResult, CaseResult, CaseStatus
+async def run(request, client, report, files):
     what = request.plan.body["do"]
     note = request.plan.body["note"]
     def tell(value): open(note, "w").write(json.dumps(value))
@@ -69,6 +72,13 @@ async def run(request, client, report):
             try: open(path, "rb").read(1); seen[path] = "readable"
             except OSError as e: seen[path] = type(e).__name__
         tell([dict(os.environ), list(seen.values())])
+    if what == "plant_files":
+        files.add("good", ArtifactType.TEXT, "text/plain", b"good")
+        os.symlink(f"/proc/{os.getppid()}/environ", "artifacts/environ")
+        os.symlink("/etc/passwd", "artifacts/passwd")
+        os.mkfifo("artifacts/pipe"); os.mkdir("artifacts/folder")
+        open("artifacts/big", "wb").truncate(13_000_000)
+    if what == "link_folder": os.rmdir("artifacts"); os.symlink("/etc", "artifacts")
     if what == "eat_memory":
         kept = []
         while len(kept) < 100: kept.append(bytearray(b"x") * 10_000_000)
@@ -84,9 +94,13 @@ probe.run_probe = run
 class ImpatientClient(RunnerClient):
     """A job that should have been refused or stopped fails its test instead of blocking it."""
 
-    async def execute(self, request: ExecutionRequest) -> ExecutionResult:
+    files: Mapping[str, bytes] = {}
+
+    async def execute(self, request: ExecutionRequest) -> ExecutionResult:  # type: ignore[override]
         async with asyncio.timeout(30):
-            return await super().execute(request)
+            output = await super().execute(request)
+        self.files = output.files
+        return output.result
 
 
 class Runner:
@@ -321,7 +335,7 @@ async def test_largest_allowed_response_fits_into_a_job(tmp_path):
 def test_all_jobs_together_fit_into_the_container():
     found = yaml.safe_load((ROOT / "deploy/docker-compose.yml").read_text())["services"]["http-runner"]
     assert (found["environment"]["RUNNER_MAX_JOBS"], found["mem_limit"]) == ("${RUNNER_MAX_JOBS:-4}", "1g")
-    assert ":size=64m," in found["tmpfs"][0]
+    assert ":size=64m," in found["tmpfs"][0] and 4 * MAX_JOB_BYTES <= 50 * 1024**2
     assert 4 * JOB_MEMORY_BYTES + 64 * 1024**2 <= 0.85 * 1024**3
 
 
@@ -424,6 +438,70 @@ async def test_lost_connection_is_not_reported_as_not_started(error):
             cases(case("c", "http://shop.example.com"))
         )
     assert "MARKED" not in str(raised.value)
+
+
+# --------------------------------------------------------------------------- files
+
+
+async def test_files_come_back_with_the_result(tmp_path):
+    body = bytes(range(256)) * 4000 + b"\n\n"
+    async with running(b"HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: %d\r\n\r\n" % len(body) + body) as s:
+        async with runner(tmp_path, s) as r:
+            origin = f"http://shop.example.com:{s.port}"
+            client = r.client()
+            job = cases(case("a", origin, save="screenshot"), case("b", origin), case("c", origin, save="text"), origin=origin)
+            result = await client.execute(job)
+            result.check_against(job)
+            assert [(a.name, a.case_id, a.size_bytes) for a in result.artifacts] == [("response-1", "a", len(body)), ("response-3", "c", len(body))]
+            assert client.files == {"response-1": body, "response-3": body}
+            await r.idle()
+            assert list(r.work.iterdir()) == []
+
+
+async def test_planted_links_and_oversized_files_are_not_sent(tmp_path):
+    async with runner(tmp_path, hostile=True) as r:
+        client = r.client()
+        assert (await client.execute(hostile(tmp_path, "plant_files"))).status is ExecutionStatus.COMPLETED
+        assert client.files == {"good": b"good"}
+        assert (await client.execute(hostile(tmp_path, "link_folder"))).status is ExecutionStatus.COMPLETED
+        assert client.files == {}
+
+
+def test_engine_files_stay_within_the_limits(tmp_path):
+    files = JobFiles(tmp_path, ExecutionLimits(max_artifact_bytes=10, max_total_artifact_bytes=15))
+    assert files.add("a", ArtifactType.TEXT, "text/plain", b"x" * 10)
+    assert not files.add("b", ArtifactType.TEXT, "text/plain", b"x" * 6)
+    assert files.add("c", ArtifactType.TEXT, "text/plain", b"x" * 5)
+    assert not files.add("d", ArtifactType.TEXT, "text/plain", b"x")
+    assert [a.name for a in files.references] == ["a", "c"]
+    with pytest.raises(ValueError):
+        files.add("../x", ArtifactType.TEXT, "text/plain", b"")
+    with pytest.raises(ValueError, match="unique"):
+        files.add("a", ArtifactType.TEXT, "text/plain", b"")
+
+
+@pytest.mark.parametrize("sizes,sent,expected", [
+    ((3, 4), b"abcdefg", {"f0": b"abc", "f1": b"defg"}),
+    ((3, 4), b"abcde", {"f0": b"abc"}),
+    ((0, 2), b"", {"f0": b""}),
+    ((60, 41), b"x" * 101, {}),  # more than the worker accepts
+])  # fmt: skip
+async def test_lost_files_do_not_lose_the_result(monkeypatch, sizes, sent, expected):
+    monkeypatch.setattr(client_module, "MAX_FILES_BYTES", 100)
+    job = cases(case("c", "http://shop.example.com"))
+    result = unknown_result(job, ExecutionStatus.FAILED, "X", "x", utc_now(), utc_now())
+    line = Outcome(result=result.to_json(), files=tuple(SentFile(name=f"f{i}", size=size) for i, size in enumerate(sizes)))
+
+    async def stream() -> AsyncIterator[bytes]:
+        data = b"\n\n" + line.model_dump_json().encode() + b"\n" + sent
+        for start in range(0, len(data), 7):
+            yield data[start : start + 7]
+        if sent and len(sent) < sum(sizes):
+            raise httpx.ReadError("gone")
+
+    transport = httpx.MockTransport(lambda _: httpx.Response(200, content=stream()))
+    output = await RunnerClient("http://runner", SecretStr(TOKEN), KEY, transport=transport).execute(job)
+    assert output.result == result and output.files == expected
 
 
 # --------------------------------------------------------------------------- deployment

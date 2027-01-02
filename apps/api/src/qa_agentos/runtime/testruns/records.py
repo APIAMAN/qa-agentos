@@ -27,6 +27,7 @@ from qa_agentos.runtime.events import (
     utc_now,
 )
 from qa_agentos.runtime.guard import RunStoppedError
+from qa_agentos.runtime.testruns.files import ExecutionFiles, record_files
 from qa_agentos.runtime.testruns.verdict import build_report
 
 STEP_TYPE = "test_execution"
@@ -156,6 +157,7 @@ async def finish_execution(
     *,
     result: Optional[ExecutionResult] = None,
     error: Optional[Dict[str, Any]] = None,
+    files: Optional[ExecutionFiles] = None,
 ) -> None:
     """Save the outcome. Refused if the run ended or a newer attempt has taken over."""
     await lock_active_run(session, run, attempt)
@@ -164,6 +166,9 @@ async def finish_execution(
         error = result.error.model_dump(mode="json")
     step.status = "succeeded" if completed else "failed"
     step.output_data = None if result is None else {"result": result.model_dump(mode="json")}
+    if step.output_data is not None and files is not None:
+        step.output_data["files"] = files.summary()
+        record_files(session, run, files)
     step.error = error
     flag_modified(step, "error")
     step.finished_at = utc_now()

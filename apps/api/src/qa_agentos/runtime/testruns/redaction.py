@@ -21,6 +21,7 @@ from qa_agentos.execution_contracts import (
     ExecutionRequest,
     ExecutionResult,
 )
+from qa_agentos.execution_contracts.request import MAX_ARTIFACT_BYTES
 
 PLACEHOLDER = "[REDACTED_CREDENTIAL]"
 MAX_MESSAGE = 2000
@@ -71,6 +72,18 @@ def _values(credentials: Sequence[ExecutionCredential]) -> Tuple[List[str], List
         if credential.kind in _PAIRS:
             secrets.append(":".join(values[field] for field in _PAIRS[credential.kind]))
     return names + secrets, secrets
+
+
+def clean_text(text: str, credentials: Sequence[ExecutionCredential], max_bytes: int = MAX_ARTIFACT_BYTES) -> Optional[str]:
+    """A text file without credential values, or ``None`` if the placeholders make it larger than allowed."""
+    pattern = _pattern(_values(credentials)[0])
+    if pattern is None:
+        return text
+    # Measured first: replacing a very short password everywhere could fill the memory.
+    found = sum(1 for _ in pattern.finditer(text))
+    if len(text.encode("utf-8")) + found * len(PLACEHOLDER) > max_bytes:
+        return None
+    return pattern.sub(PLACEHOLDER, text)
 
 
 def redact_result(result: ExecutionResult, request: ExecutionRequest) -> ExecutionResult:

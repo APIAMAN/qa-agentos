@@ -55,7 +55,7 @@ MISBEHAVE = """
 import asyncio, subprocess, sys
 import qa_agentos.runner.probe as probe
 real = probe.run_probe
-async def run(request, client, report):
+async def run(request, client, report, files):
     what = request.plan.body.get("do")
     if what == "eat_memory":
         kept = []
@@ -65,7 +65,7 @@ async def run(request, client, report):
             subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)"], start_new_session=own_session)
         open("secret.txt", "w").write("x")
         await asyncio.sleep(600)
-    await real(request, client, report)
+    await real(request, client, report, files)
 probe.run_probe = run
 """
 PROCESSES = "import os; print(*[open(f'/proc/{p}/cmdline').read().replace(chr(0), ' ') for p in os.listdir('/proc') if p.isdigit() and int(p) != os.getpid()], sep='\\n')"
@@ -142,9 +142,9 @@ async def wait_for_job() -> None:
 
 
 async def test_job_reaches_its_target_and_nothing_else(client):
-    assert (await client.execute(request(get("http://shop/")))).cases[0].status is CaseStatus.PASSED
+    assert (await client.execute(request(get("http://shop/")))).result.cases[0].status is CaseStatus.PASSED
     for url in ("http://postgres", "http://host.docker.internal"):
-        assert (await client.execute(request(get(url + "/"), url))).cases[0].status is CaseStatus.ERROR
+        assert (await client.execute(request(get(url + "/"), url))).result.cases[0].status is CaseStatus.ERROR
     for url in ("http://shop/", f"http://{address(SHOP)}/", "http://postgres/", f"http://{address(INTERNAL)}/", "http://1.1.1.1/", "http://example.com/"):
         assert "error" in json.loads(inside(FETCH, url, "")), url
     shown = docker("logs", RUNNER)
@@ -177,6 +177,14 @@ async def test_cancelled_job_is_gone_within_seconds(client):
         assert time.monotonic() - started < 7, leftovers()  # plus at most 3 s until the worker notices
 
 
+async def test_files_leave_the_runner_and_nothing_stays(client):
+    body = get("http://shop/")
+    body["cases"][0]["save"] = "text"
+    output = await client.execute(request(body))
+    assert output.files == {"response-1": b"shop"} and output.result.artifacts[0].size_bytes == 4
+    assert inside("import os; print(os.listdir('/work'))") == "[]"
+
+
 async def test_job_that_needs_too_much_memory_fails_alone(client):
     before = docker("inspect", "-f", "{{.State.StartedAt}} {{.RestartCount}}", RUNNER)
     other = asyncio.create_task(client.execute(request({"do": "hang"})))
@@ -191,7 +199,7 @@ async def test_job_that_needs_too_much_memory_fails_alone(client):
     assert "oom_kill 0" in events, "the jobs reached the container's limit"
     other.cancel()
     await asyncio.gather(other, return_exceptions=True)
-    assert (await client.execute(request(get("http://shop/")))).status is ExecutionStatus.COMPLETED
+    assert (await client.execute(request(get("http://shop/")))).result.status is ExecutionStatus.COMPLETED
     assert docker("inspect", "-f", "{{.State.StartedAt}} {{.RestartCount}}", RUNNER) == before
 
 
@@ -207,4 +215,4 @@ async def test_killed_runner_loses_the_job_and_starts_clean(client):
             break
         await asyncio.sleep(0.5)
     assert leftovers() == ([], "[]")
-    assert (await client.execute(request(get("http://shop/")))).status is ExecutionStatus.COMPLETED
+    assert (await client.execute(request(get("http://shop/")))).result.status is ExecutionStatus.COMPLETED

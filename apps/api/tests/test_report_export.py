@@ -40,6 +40,12 @@ class FakeStorage:
         self.uploads.append(name)
         return key, hashlib.sha256(data).hexdigest(), len(data)
 
+    def get_presigned_download_url(self, key: str) -> str:
+        return f"https://storage.local/{key}"
+
+    def delete_object(self, key: str) -> None:
+        self.objects.pop(key, None)
+
     def get_object_data(self, key: str, max_bytes: Any = None) -> Tuple[bytes, str]:
         if key not in self.objects:
             raise StorageError("missing")

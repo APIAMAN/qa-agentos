@@ -56,7 +56,7 @@ async def get_artifact(
     db: AsyncSession = Depends(get_db),
     identity: Identity = Depends(require_scope("artifacts:read")),
 ) -> ArtifactResponse:
-    """Retrieve metadata and presigned download URL for a specific artifact."""
+    """Retrieve metadata and presigned download URL (none for sensitive files) for a specific artifact."""
     project_id = await resolve_project_id(db, identity, x_project_id)
     item = await ArtifactsService.get_artifact(
         db=db,
@@ -75,7 +75,7 @@ async def download_artifact(
 ) -> Response:
     """Direct stream download fallback for an artifact."""
     project_id = await resolve_project_id(db, identity, x_project_id)
-    data, content_type, filename = await ArtifactsService.download_artifact_stream(
+    data, content_type, artifact = await ArtifactsService.download_artifact_stream(
         db=db,
         project_id=project_id,
         artifact_id=artifact_id,
@@ -84,8 +84,9 @@ async def download_artifact(
         content=data,
         media_type=content_type,
         headers={
-            "Content-Disposition": f'attachment; filename="{filename}"',
-            "Cache-Control": "private, max-age=3600",
+            "Content-Disposition": f'attachment; filename="{artifact.name}"',
+            "Cache-Control": "no-store" if artifact.sensitive else "private, max-age=3600",
+            "X-Content-Type-Options": "nosniff",
         },
     )
 

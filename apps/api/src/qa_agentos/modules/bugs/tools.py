@@ -50,6 +50,8 @@ def make_log_parse(session_factory: async_sessionmaker[AsyncSession]) -> ToolCal
         # Same error for "missing" and "other project": artifact ids are not probeable.
         if artifact is None:
             raise ToolInputInvalidError(f"Artifact {art_uuid} not found in this project.")
+        if artifact.sensitive:
+            raise ToolInputInvalidError("This file is marked sensitive and cannot be given to a model.")
         if artifact.artifact_type not in LOG_ARTIFACT_TYPES:
             raise ToolInputInvalidError(
                 f"Artifact type '{artifact.artifact_type}' cannot be parsed as a log.",

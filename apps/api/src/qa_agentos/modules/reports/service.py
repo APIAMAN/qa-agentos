@@ -191,7 +191,7 @@ class ReportsService:
             for a in (
                 await db.execute(
                     select(Artifact)
-                    .where(Artifact.run_id == run.id, Artifact.project_id == project_id)
+                    .where(Artifact.run_id == run.id, Artifact.project_id == project_id, Artifact.sensitive.is_(False))
                     .order_by(Artifact.created_at)
                 )
             )

@@ -44,6 +44,7 @@ from qa_agentos.runtime.guard import RunGuard, RunStoppedError
 from qa_agentos.runtime.testruns import (
     EngineFailedError,
     EngineNotStartedError,
+    ExecutionOutput,
     PlanRejectedError,
     TargetUnavailableError,
     TestRunReport,
@@ -120,6 +121,7 @@ class FakeEngine:
         self.work = work
         self.requests: List[ExecutionRequest] = []
         self.stopped = 0
+        self.files: Dict[str, bytes] = {}
 
     # Also plays the target store.
     async def load_target(self, session: Any, project_id: uuid.UUID, input_payload: Mapping[str, Any]) -> TestTarget:
@@ -140,10 +142,10 @@ class FakeEngine:
         case: Any = next(c for c in plan.body["cases"] if c["id"] == case_id)  # type: ignore[union-attr,index,call-overload]
         return f"{case['method']} {case['path']}"
 
-    async def execute(self, request: ExecutionRequest) -> ExecutionResult:
+    async def execute(self, request: ExecutionRequest) -> ExecutionOutput:
         self.requests.append(request)
         try:
-            return await self.work(request) if self.work else completed(request)
+            return ExecutionOutput(await self.work(request) if self.work else completed(request), self.files)
         except asyncio.CancelledError:
             self.stopped += 1
             raise

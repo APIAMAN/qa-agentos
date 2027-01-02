@@ -7,6 +7,7 @@ to run it. Engines are passed to the executor by agent kind, and share one targe
 from __future__ import annotations
 
 import uuid
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Annotated, Any, ClassVar, Dict, List, Mapping, Protocol, Sequence, Tuple
 
@@ -36,6 +37,15 @@ class CredentialInfo(BaseModel):
     name: str
     kind: CredentialKind
     origins: Tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class ExecutionOutput:
+    """What came back from an engine. Nothing in it has been checked or cleaned yet."""
+
+    result: ExecutionResult
+    #: Content of the files in ``result.artifacts``, by name. Files may be missing.
+    files: Mapping[str, bytes] = field(default_factory=dict)
 
 
 class TestTarget(BaseModel):
@@ -96,7 +106,7 @@ class TestEngine(Protocol):
         """One line for the person who approves, built from the fields that will be executed. It must name
         every request or action that may change data."""
 
-    async def execute(self, request: ExecutionRequest) -> ExecutionResult:
+    async def execute(self, request: ExecutionRequest) -> ExecutionOutput:
         """Run the plan. Must stop the real work when it is cancelled.
 
         ``request.credentials`` holds real passwords: never log or store them.

@@ -460,7 +460,7 @@ async def test_password_reaches_the_engine_and_nothing_else(env, no_dispatch, ou
     async def work(request: ExecutionRequest) -> ExecutionResult:
         [credential] = request.credentials
         assert credential.values["password"].get_secret_value() == PASSWORD
-        assert timedelta(0) < credential.expires_at - utc_now() <= timedelta(seconds=330)
+        assert timedelta(0) < credential.expires_at - utc_now() <= timedelta(seconds=360)
         if outcome != "echoes":
             raise ConnectionError(f"cannot send {PASSWORD} ({pair}) to {request!r}")
         text_ = f"server said: {PASSWORD}, Basic {pair}"

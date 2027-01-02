@@ -227,7 +227,12 @@ class EgressProxy:
                     event = h11.Response(
                         status_code=event.status_code,
                         reason=event.reason,
-                        headers=[*_end_to_end(event.headers), *framing, (b"Connection", b"close")],
+                        # Only this proxy may say why a request was refused.
+                        headers=[
+                            *(h for h in _end_to_end(event.headers) if h[0] != b"x-egress-code"),
+                            *framing,
+                            (b"Connection", b"close"),
+                        ],
                     )
                 elif isinstance(event, h11.EndOfMessage):
                     event = h11.EndOfMessage()

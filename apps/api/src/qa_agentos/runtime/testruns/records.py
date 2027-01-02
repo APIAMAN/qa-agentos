@@ -91,6 +91,7 @@ async def start_execution(
             "request": request.model_dump(mode="json", exclude={"credentials"}),
         },
         "status": "running",
+        "error": None,
         "created_at": utc_now(),
     }
     step = (

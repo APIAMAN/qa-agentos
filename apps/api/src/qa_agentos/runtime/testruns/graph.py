@@ -43,6 +43,7 @@ from qa_agentos.runtime.testruns.approval import approval_text, one_line, requir
 from qa_agentos.runtime.testruns.engine import (
     CredentialsUnavailableError,
     EngineFailedError,
+    EngineNotStartedError,
     PlanRejectedError,
     TargetStore,
     TargetUnavailableError,
@@ -65,6 +66,8 @@ logger = get_logger(__name__)
 #: The engine must stop at ``limits.job_timeout_ms`` itself; this is how long it may take to report that.
 JOB_TIMEOUT_GRACE_SECONDS = 30.0
 _MAX_PROBLEMS = 50
+#: Error code of an execution that was recorded, but that the engine never started.
+NOT_STARTED = "ENGINE_NOT_STARTED"
 
 
 class TestRunState(AgentState, total=False):
@@ -252,7 +255,7 @@ async def execute(state: TestRunState, config: RunnableConfig) -> Dict[str, Any]
             await ctx.session.commit()
             return _failed("EXECUTION_CONFLICT", "This run has already started a different plan.")
         request, result = recorded_request(earlier), recorded_result(earlier)
-        if result is None and may_change_data:
+        if result is None and may_change_data and (earlier.error or {}).get("code") != NOT_STARTED:
             result = unknown_result(
                 request,
                 ExecutionStatus.FAILED,
@@ -307,7 +310,9 @@ async def execute(state: TestRunState, config: RunnableConfig) -> Dict[str, Any]
         target_name=current.name,
         titles={case_id: one_line(ctx.engine.describe_case(checked, case_id)) for case_id in checked.case_ids},
     )
+    result = None
     crashed: Optional[str] = None
+    not_started = False
     try:
         result = redact_result(await ctx.guard(ctx.engine.execute(request), timeout=timeout), request)
         result.check_against(request)
@@ -318,6 +323,9 @@ async def execute(state: TestRunState, config: RunnableConfig) -> Dict[str, Any]
     except ContractError as exc:
         logger.error("Runner result refused", run_id=str(ctx.run.id), code=exc.code, error=exc.message)
         result = _unknown(request, step.created_at, ExecutionStatus.FAILED, "RESULT_INVALID", "The runner's result was not valid.")
+    except EngineNotStartedError as exc:
+        crashed, not_started = type(exc).__name__, True
+        logger.error("Test engine did not start", run_id=str(ctx.run.id), error=str(exc))
     except Exception as exc:
         crashed = type(exc).__name__
         logger.error("Test engine failed", run_id=str(ctx.run.id), error_type=crashed)
@@ -328,11 +336,13 @@ async def execute(state: TestRunState, config: RunnableConfig) -> Dict[str, Any]
             "ENGINE_ERROR",
             "The test engine failed. The tests may have changed data, so they were not started again.",
         )
-    if crashed and not may_change_data:
+    if crashed and (not_started or not may_change_data):
         # Safe to repeat: let the worker retry it. Raised out here so that the original error, whose text
         # may contain a credential, is not attached: workers and checkpoints store error texts.
-        await finish_execution(ctx.session, ctx.run, step, ctx.attempt, error={"code": "ENGINE_ERROR", "message": crashed})
+        error = {"code": NOT_STARTED if not_started else "ENGINE_ERROR", "message": crashed}
+        await finish_execution(ctx.session, ctx.run, step, ctx.attempt, error=error)
         raise EngineFailedError(f"The test engine failed ({crashed})")
+    assert result is not None
     await finish_execution(ctx.session, ctx.run, step, ctx.attempt, result=result)
     return _outcome(request, result, step_number)
 

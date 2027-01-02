@@ -65,6 +65,11 @@ class EngineFailedError(Exception):
     """An engine crashed. Carries only the error's type: its text may contain a credential."""
 
 
+class EngineNotStartedError(Exception):
+    """Raise it from ``execute`` only if the tests have certainly not started: they may then be tried
+    again even if they change data. The message must be safe to log."""
+
+
 class PlanRejectedError(Exception):
     """The plan breaks a rule of the engine or the target. The problems are sent to the model for repair."""
 

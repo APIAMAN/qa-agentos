@@ -43,12 +43,14 @@ from qa_agentos.runtime.executor import RunExecutor
 from qa_agentos.runtime.guard import RunGuard, RunStoppedError
 from qa_agentos.runtime.testruns import (
     EngineFailedError,
+    EngineNotStartedError,
     PlanRejectedError,
     TargetUnavailableError,
     TestRunReport,
     TestTarget,
 )
 from qa_agentos.runtime.testruns.approval import one_line
+from qa_agentos.runtime.testruns.records import finish_execution, start_execution
 from qa_agentos.runtime.testruns.verdict import build_report
 from sqlalchemy import update
 from test_m3_reliability import (  # noqa: F401 (fixtures)
@@ -529,6 +531,40 @@ async def test_engine_error_is_retried_only_if_nothing_can_have_changed(env, no_
         assert (await report_of(env, run_id)).verdict == "passed" and len(engine.requests) == 2
         steps = [(s.attempt, s.status) for s in (await load(env, run_id))["steps"] if s.step_type == "test_execution"]
         assert steps == [(1, "failed"), (2, "succeeded")]
+
+
+async def test_tests_that_never_started_may_start_again_even_if_they_change_data(env, no_dispatch):  # noqa: F811
+    killed = asyncio.Event()
+
+    async def work(request: ExecutionRequest) -> ExecutionResult:
+        if len(engine.requests) == 1:
+            raise EngineNotStartedError("The test runner cannot be reached.")
+        killed.set()
+        await asyncio.Event().wait()
+        raise AssertionError
+
+    engine = FakeEngine(MAY_WRITE, work)
+    gw = FakeGateway(always(WRITE))
+    run_id = await waiting_run(env, engine, gw)
+    await decide(env, (await approvals(env, run_id))[0].id, "approved")
+    with pytest.raises(EngineFailedError, match="EngineNotStartedError"):
+        await go(env, run_id, engine, gw, wf="wf-2")
+    [step] = [s for s in (await load(env, run_id))["steps"] if s.step_type == "test_execution"]
+    assert step.error["code"] == "ENGINE_NOT_STARTED"
+    async with env["sf"]() as s:  # a new start under the same attempt must not keep the old error
+        run = await s.get(Run, run_id)
+        again = engine.requests[0].model_copy(update={"execution_id": uuid.uuid4()})
+        values = {"target_name": "x", "titles": {case_id: case_id for case_id in again.plan.case_ids}}
+        restarted = await start_execution(s, run, again, step.input_data["payload_hash"], step.step_number, **values)
+        assert restarted.id == step.id and restarted.error is None
+        # It ends as not started too, so the tests may still start.
+        await finish_execution(s, run, restarted, again.attempt, error={"code": "ENGINE_NOT_STARTED", "message": "x"})
+        await s.commit()
+    await crash_in(env, run_id, engine, gw, killed, attempt=2, wf="wf-2")
+    await go(env, run_id, engine, gw, attempt=3, wf="wf-2")
+    report = await report_of(env, run_id)
+    assert len(engine.requests) == 2
+    assert report.verdict == "inconclusive" and report.execution_error.code == "EXECUTION_INTERRUPTED"
 
 
 async def test_result_that_does_not_match_the_request_is_inconclusive(env):  # noqa: F811

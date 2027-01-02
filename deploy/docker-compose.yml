@@ -212,7 +212,11 @@ services:
         condition: service_started
       hatchet:
         condition: service_started
-    environment: *app-environment
+    environment:
+      <<: *app-environment
+      RUNNER_TOKEN: ${RUNNER_TOKEN:-}
+      EGRESS_PROXY_KEY: ${EGRESS_PROXY_KEY:-}
+    networks: [default, runners]
     volumes:
       - hatchet_keys:/hatchet/keys:ro
       - hatchet_config:/hatchet/config:ro
@@ -248,6 +252,32 @@ services:
     cpus: 1
     pids_limit: 64
 
+  # Runs the tests of API test agents. Has no platform keys and reaches targets only through the proxy.
+  http-runner:
+    profiles: ["runners"]
+    build:
+      context: ..
+      dockerfile: deploy/runner/Dockerfile
+    restart: unless-stopped
+    # No "init": its process would show the token to the jobs. The service cleans up processes itself.
+    depends_on:
+      egress-proxy:
+        condition: service_healthy
+    environment:
+      RUNNER_TOKEN: ${RUNNER_TOKEN:-}
+      RUNNER_MAX_JOBS: ${RUNNER_MAX_JOBS:-4}
+      RUNNER_ENABLE_PROBE: ${RUNNER_ENABLE_PROBE:-false}
+      EGRESS_PROXY_URL: http://egress-proxy:3128
+    networks: [runners]
+    read_only: true
+    tmpfs:
+      - /work:size=256m,mode=0700,uid=65534,gid=65534,noexec,nosuid,nodev
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 768m
+    cpus: 2
+    pids_limit: 128
+
   caddy:
     image: caddy:2-alpine
     container_name: qa_agentos_caddy
@@ -264,6 +294,7 @@ services:
       - frontend
 
 networks:
+  default:
   # Test runners live here. "internal" means no route to the internet or the host's network.
   runners:
     internal: true

@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import uuid
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Any, Dict, List, Optional, Sequence
 
 import jsonschema
@@ -33,13 +34,21 @@ from qa_agentos.execution_contracts import (
     TestPlan,
     execution_payload_hash,
 )
-from qa_agentos.models.domain import Run
+from qa_agentos.models.domain import Run, RunStep
 from qa_agentos.runtime.events import RunSupersededError, utc_now
 from qa_agentos.runtime.graph.nodes import finalize_node, generate_node, prepare_node
 from qa_agentos.runtime.graph.state import AgentState
 from qa_agentos.runtime.guard import RunGuard, RunStoppedError
 from qa_agentos.runtime.testruns.approval import approval_text, require_approval
-from qa_agentos.runtime.testruns.engine import PlanRejectedError, TargetUnavailableError, TestEngine, TestTarget
+from qa_agentos.runtime.testruns.engine import (
+    CredentialsUnavailableError,
+    EngineFailedError,
+    PlanRejectedError,
+    TargetStore,
+    TargetUnavailableError,
+    TestEngine,
+    TestTarget,
+)
 from qa_agentos.runtime.testruns.records import (
     find_execution,
     finish_execution,
@@ -48,6 +57,7 @@ from qa_agentos.runtime.testruns.records import (
     recorded_result,
     start_execution,
 )
+from qa_agentos.runtime.testruns.redaction import redact_result
 from qa_agentos.runtime.testruns.verdict import build_report, unknown_result
 
 logger = get_logger(__name__)
@@ -75,6 +85,7 @@ class TestRunContext:
     session: AsyncSession
     run: Run
     engine: TestEngine
+    targets: TargetStore
     attempt: int
     guard: RunGuard
     #: Without checkpoints a paused run would start over and ask again for a new plan.
@@ -126,7 +137,7 @@ async def prepare(state: TestRunState, config: RunnableConfig) -> Dict[str, Any]
 
     input_payload = state.get("input_payload") or {}
     try:
-        target = await ctx.engine.load_target(ctx.run.project_id, input_payload)
+        target = await ctx.targets.load_target(ctx.session, ctx.run.project_id, input_payload)
     except TargetUnavailableError as exc:
         return {**updates, **_failed("TARGET_UNAVAILABLE", str(exc))}
     updates["target"] = target.model_dump(mode="json")
@@ -194,7 +205,7 @@ async def approval_gate(state: TestRunState, config: RunnableConfig) -> Dict[str
     # The target may have changed while the run waited: check the plan against what applies now. If
     # anything relevant changed, so does the hash, and the old approval no longer counts.
     try:
-        target = await ctx.engine.load_target(ctx.run.project_id, state.get("input_payload") or {})
+        target = await ctx.targets.load_target(ctx.session, ctx.run.project_id, state.get("input_payload") or {})
         checked = _check(ctx.engine, state.get("plan_document"), target)
     except TargetUnavailableError as exc:
         return _failed("TARGET_UNAVAILABLE", str(exc))
@@ -256,6 +267,21 @@ async def execute(state: TestRunState, config: RunnableConfig) -> Dict[str, Any]
             return _outcome(request, result, earlier.step_number)
         step_number = earlier.step_number
 
+    # Decrypt before the record is written: if this fails, nothing has started. From here on the values
+    # exist only in ``request``; the state, records and events get it without its credentials.
+    timeout = target.limits.job_timeout_ms / 1000 + JOB_TIMEOUT_GRACE_SECONDS
+    try:
+        current = await ctx.targets.load_target(ctx.session, ctx.run.project_id, state.get("input_payload") or {})
+        if (current.target_id, current.policy) != (target.target_id, target.policy):
+            return await _refuse(ctx, earlier, "TARGET_CHANGED", "The target changed after the plan was checked. Start a new run.")
+        credentials = await ctx.targets.load_credentials(
+            ctx.session, target.target_id, utc_now() + timedelta(seconds=timeout)
+        )
+    except TargetUnavailableError as exc:
+        return await _refuse(ctx, earlier, "TARGET_UNAVAILABLE", str(exc))
+    except CredentialsUnavailableError as exc:
+        return await _refuse(ctx, earlier, "CREDENTIALS_UNAVAILABLE", str(exc))
+
     request = ExecutionRequest(
         execution_id=uuid.uuid4(),
         run_id=ctx.run.id,
@@ -265,6 +291,7 @@ async def execute(state: TestRunState, config: RunnableConfig) -> Dict[str, Any]
         plan=checked,
         target_policy=target.policy,
         limits=target.limits,
+        credentials=credentials,
         approval=(
             ApprovalReference(approval_id=uuid.UUID(state["approval_id"]), payload_hash=payload_hash)
             if state.get("approval_id")
@@ -272,9 +299,9 @@ async def execute(state: TestRunState, config: RunnableConfig) -> Dict[str, Any]
         ),
     )
     step = await start_execution(ctx.session, ctx.run, request, payload_hash, step_number)
-    timeout = target.limits.job_timeout_ms / 1000 + JOB_TIMEOUT_GRACE_SECONDS
+    crashed: Optional[str] = None
     try:
-        result = await ctx.guard(ctx.engine.execute(request), timeout=timeout)
+        result = redact_result(await ctx.guard(ctx.engine.execute(request), timeout=timeout), request)
         result.check_against(request)
     except (RunStoppedError, RunSupersededError):
         raise
@@ -284,13 +311,8 @@ async def execute(state: TestRunState, config: RunnableConfig) -> Dict[str, Any]
         logger.error("Runner result refused", run_id=str(ctx.run.id), code=exc.code, error=exc.message)
         result = _unknown(request, step.created_at, ExecutionStatus.FAILED, "RESULT_INVALID", "The runner's result was not valid.")
     except Exception as exc:
-        logger.error("Test engine failed", run_id=str(ctx.run.id), error_type=type(exc).__name__)
-        if not may_change_data:
-            # Safe to repeat: let the worker retry it.
-            await finish_execution(
-                ctx.session, ctx.run, step, ctx.attempt, error={"code": "ENGINE_ERROR", "message": type(exc).__name__}
-            )
-            raise
+        crashed = type(exc).__name__
+        logger.error("Test engine failed", run_id=str(ctx.run.id), error_type=crashed)
         result = _unknown(
             request,
             step.created_at,
@@ -298,8 +320,21 @@ async def execute(state: TestRunState, config: RunnableConfig) -> Dict[str, Any]
             "ENGINE_ERROR",
             "The test engine failed. The tests may have changed data, so they were not started again.",
         )
+    if crashed and not may_change_data:
+        # Safe to repeat: let the worker retry it. Raised out here so that the original error, whose text
+        # may contain a credential, is not attached: workers and checkpoints store error texts.
+        await finish_execution(ctx.session, ctx.run, step, ctx.attempt, error={"code": "ENGINE_ERROR", "message": crashed})
+        raise EngineFailedError(f"The test engine failed ({crashed})")
     await finish_execution(ctx.session, ctx.run, step, ctx.attempt, result=result)
     return _outcome(request, result, step_number)
+
+
+async def _refuse(ctx: TestRunContext, earlier: Optional[RunStep], code: str, message: str) -> Dict[str, Any]:
+    """End the run before the tests start. Also closes the record of an attempt that was interrupted."""
+    if earlier is not None:
+        await finish_execution(ctx.session, ctx.run, earlier, ctx.attempt, error={"code": code, "message": message})
+    await ctx.session.commit()
+    return _failed(code, message)
 
 
 def _unknown(request: ExecutionRequest, started: Any, status: ExecutionStatus, code: str, message: str) -> ExecutionResult:

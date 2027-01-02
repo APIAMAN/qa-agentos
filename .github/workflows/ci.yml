@@ -84,7 +84,7 @@ jobs:
           cd apps/api && uv run alembic upgrade head
 
   container-isolation:
-    name: Container isolation (egress proxy)
+    name: Container isolation (egress proxy, test runner)
     runs-on: ubuntu-latest
 
     steps:

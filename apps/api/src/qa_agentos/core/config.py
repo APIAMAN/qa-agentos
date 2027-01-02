@@ -47,6 +47,11 @@ class Settings(BaseSettings):
     # Whether targets may use private addresses (localhost, 10.0.0.0/8, ...). Cloud metadata services
     # stay blocked either way.
     ALLOW_PRIVATE_TARGETS: bool = False
+    # Test runner (Compose profile "runners"). The token is shared with the runner, the key with the
+    # egress proxy. Without them test runs fail before anything starts.
+    RUNNER_URL: str = "http://http-runner:8100"
+    RUNNER_TOKEN: Optional[SecretStr] = None
+    EGRESS_PROXY_KEY: Optional[SecretStr] = None
 
     # Dispatcher Configuration
     RUN_DISPATCHER: str = "inline"  # "inline" or "hatchet"

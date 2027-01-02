@@ -244,6 +244,12 @@ checkpoints, time limits, cancellation and the verdict. Checked by hand on 2027-
 v0.111.0 engine: a model call and a test job each stopped within 2 s of cancelling; after a worker was
 killed, read-only tests ran again and data-changing tests ended `inconclusive` after a single start.
 
+`apps/api/tests/test_runner.py` covers the test runner ([ADR-009](../adr/ADR-009-test-runner.md)) with real job
+processes, and `apps/api/tests_containers` covers the real images and networks. Checked by hand on 2027-01-02 with
+live Hatchet, a real worker process and the real runner and proxy containers: a cancelled job and its files were gone
+after 4 s; killing the worker or the runner gave the results above; a data-changing run that could not reach the runner
+was retried and ran once; a marked password was in no log and nowhere in the database.
+
 ## Known limitations
 
 - **Live Hatchet checks are manual.** They need the Hatchet stack and are not part of CI; how to run

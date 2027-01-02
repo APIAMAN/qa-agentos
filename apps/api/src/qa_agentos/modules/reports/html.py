@@ -17,7 +17,7 @@ table{border-collapse:collapse;width:100%;margin:4px 0}th,td{border:1px solid #d
 th{background:#f6f8fa;font-weight:600}pre{background:#f6f8fa;padding:8px;overflow:auto;white-space:pre-wrap;word-break:break-word;max-height:480px}
 .badge{display:inline-block;padding:2px 8px;border-radius:12px;font-weight:600;font-size:12px}
 .succeeded{background:#dafbe1;color:#116329}.failed{background:#ffebe9;color:#a40e26}.cancelled{background:#eaeef2;color:#424a53}
-.incomplete{background:#fff8c5;color:#7d4e00}.muted{color:#656d76}.sev-critical{background:#a40e26;color:#fff}
+.passed{background:#dafbe1;color:#116329}.inconclusive,.incomplete{background:#fff8c5;color:#7d4e00}.muted{color:#656d76}.sev-critical{background:#a40e26;color:#fff}
 .sev-high{background:#ffebe9;color:#a40e26}.sev-medium{background:#fff8c5;color:#7d4e00}.sev-low{background:#eaeef2;color:#424a53}
 """
 
@@ -102,6 +102,41 @@ def _bug_section(bug: Mapping[str, Any]) -> str:
     return "".join(parts)
 
 
+def _tests_section(tests: Mapping[str, Any]) -> str:
+    target = tests["target"]
+    error = tests.get("error") or {}
+
+    def problems(case: Mapping[str, Any]) -> str:
+        failure = case.get("failure") or {}
+        lines = [f"{failure['category']}: {failure['message']}"] if failure else []
+        lines += [f"{a['assertion_id']}: {a['message'] or 'failed'}" for a in case["assertions"] if not a["passed"]]
+        return "<br>".join(_e(line) for line in lines)
+
+    return "".join(
+        [
+            "<h2>Test results</h2>",
+            _kv(
+                [
+                    ("Verdict", tests["verdict"] or "none"),
+                    ("Target", f"{target['name']} ({target['id']})"),
+                    ("Engine", tests["engine"]),
+                    ("Execution", f"{tests['status']} (attempt {tests['attempt']}, started {tests['execution_count']} time(s))"),
+                    ("Error", f"{error['code']}: {error['message']}" if error else None),
+                    ("Cases", ", ".join(f"{n} {status.replace('_', ' ')}" for status, n in tests["counts"].items())),
+                ]
+            ),
+            _table(
+                ["#", "Case", "Description", "Result", "Duration (ms)", "Problems"],
+                [
+                    (c["position"], c["case_id"], c["title"], c["status"].replace("_", " "), c["duration_ms"], problems(c))
+                    for c in tests["cases"]
+                ],
+                raw_cols=(5,),
+            ),
+        ]
+    )
+
+
 def render_report_html(
     report: Mapping[str, Any],
     *,
@@ -149,6 +184,9 @@ def render_report_html(
         sections.append(_kv([("Code", error.get("code")), ("Message", error.get("message"))]))
         if error.get("details"):
             sections.append(_json_block(error["details"]))
+
+    if report.get("tests"):
+        sections.append(_tests_section(report["tests"]))
 
     if report.get("bug"):
         sections.append(_bug_section(report["bug"]))

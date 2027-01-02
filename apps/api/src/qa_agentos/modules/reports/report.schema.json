@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://qa-agentos.local/schemas/run-report/1.1.json",
+  "$id": "https://qa-agentos.local/schemas/run-report/1.2.json",
   "title": "RunReport",
   "description": "Schema-validated report of a single agent run (any agent, any status).",
   "type": "object",
@@ -72,7 +72,8 @@
     "schema_version": {
       "enum": [
         "1.0",
-        "1.1"
+        "1.1",
+        "1.2"
       ]
     },
     "generated_at": {
@@ -113,8 +114,11 @@
             "succeeded",
             "failed",
             "cancelled",
-            "incomplete"
-          ]
+            "incomplete",
+            "passed",
+            "inconclusive"
+          ],
+          "description": "The run's status, or what its tests found if they were carried out (1.2+): passed, failed or inconclusive."
         },
         "is_final": {
           "type": "boolean"
@@ -675,6 +679,227 @@
           }
         }
       ]
+    },
+    "tests": {
+      "description": "Results of the run's latest test execution, for test runs (schema 1.2+).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "verdict",
+        "execution_id",
+        "execution_count",
+        "attempt",
+        "engine",
+        "target",
+        "status",
+        "error",
+        "started_at",
+        "finished_at",
+        "counts",
+        "cases"
+      ],
+      "properties": {
+        "verdict": {
+          "enum": [
+            "passed",
+            "failed",
+            "inconclusive",
+            null
+          ]
+        },
+        "execution_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "execution_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "engine": {
+          "enum": [
+            "http",
+            "browser"
+          ]
+        },
+        "target": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "name"
+          ],
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "name": {
+              "type": "string"
+            }
+          }
+        },
+        "status": {
+          "enum": [
+            "running",
+            "interrupted",
+            "completed",
+            "failed",
+            "timed_out",
+            "cancelled"
+          ]
+        },
+        "error": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "code",
+                "message"
+              ],
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              }
+            }
+          ]
+        },
+        "started_at": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "finished_at": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "counts": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "pending",
+              "passed",
+              "passed_with_repair",
+              "failed",
+              "error",
+              "skipped",
+              "inconclusive"
+            ]
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "cases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "case_id",
+              "position",
+              "title",
+              "status",
+              "duration_ms",
+              "failure",
+              "assertions",
+              "retries",
+              "repairs"
+            ],
+            "properties": {
+              "case_id": {
+                "type": "string"
+              },
+              "position": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "title": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "pending",
+                  "passed",
+                  "passed_with_repair",
+                  "failed",
+                  "error",
+                  "skipped",
+                  "inconclusive"
+                ]
+              },
+              "duration_ms": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "failure": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "category",
+                      "message"
+                    ],
+                    "properties": {
+                      "category": {
+                        "type": "string"
+                      },
+                      "message": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                ]
+              },
+              "assertions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "assertion_id",
+                    "passed",
+                    "message"
+                  ],
+                  "properties": {
+                    "assertion_id": {
+                      "type": "string"
+                    },
+                    "passed": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "retries": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "repairs": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

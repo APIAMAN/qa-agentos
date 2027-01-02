@@ -16,6 +16,7 @@ from qa_agentos.modules.reports.router import router as reports_router
 from qa_agentos.modules.runs.dispatcher import get_dispatcher, set_dispatcher
 from qa_agentos.modules.runs.router import router as runs_router
 from qa_agentos.modules.targets.router import router as targets_router
+from qa_agentos.modules.test_results.router import router as test_results_router
 
 
 @asynccontextmanager
@@ -61,6 +62,7 @@ app.include_router(projects_router, prefix=settings.API_V1_STR)
 app.include_router(agents_router, prefix=settings.API_V1_STR)
 app.include_router(runs_router, prefix=settings.API_V1_STR)
 app.include_router(reports_router, prefix=settings.API_V1_STR)
+app.include_router(test_results_router, prefix=settings.API_V1_STR)
 app.include_router(approvals_router, prefix=settings.API_V1_STR + "/approvals", tags=["Approvals"])
 app.include_router(artifacts_router, prefix=settings.API_V1_STR + "/artifacts", tags=["Artifacts"])
 app.include_router(targets_router, prefix=settings.API_V1_STR + "/targets", tags=["Targets"])

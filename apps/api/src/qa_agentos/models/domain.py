@@ -398,6 +398,55 @@ class TargetCredential(Base):
     __table_args__ = (UniqueConstraint("target_id", "name", name="uq_target_credentials_target_id_name"),)
 
 
+class TestExecution(Base):
+    """One start of a run's tests. Written together with the run step that recovery relies on."""
+
+    __test__ = False  # not a pytest class
+    __tablename__ = "test_executions"
+
+    #: The ``execution_id`` of the execution contracts.
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    run_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("runs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    attempt: Mapped[int] = mapped_column(Integer, nullable=False)
+    engine: Mapped[str] = mapped_column(String(32), nullable=False)
+    #: What was tested, as it was then. No foreign key: this is history and must not depend on the target.
+    target_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    target_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    #: ``running`` until an outcome is saved. An interrupted execution never gets one, so readers must
+    #: compare it with the run (see ``modules/test_results``).
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    verdict: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    error: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSONB, nullable=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    finished_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class TestCaseResult(Base):
+    """A planned test case and its outcome. ``pending`` until the execution reports one."""
+
+    __test__ = False  # not a pytest class
+    __tablename__ = "test_case_results"
+
+    execution_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("test_executions.id", ondelete="CASCADE"), primary_key=True
+    )
+    case_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    #: Order in the plan, from 1.
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    duration_ms: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    failure: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSONB, nullable=True)
+    assertions: Mapped[List[Dict[str, Any]]] = mapped_column(JSONB, nullable=False)
+    retries: Mapped[int] = mapped_column(Integer, nullable=False)
+    repairs: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
 class Artifact(Base):
     __tablename__ = "artifacts"
 

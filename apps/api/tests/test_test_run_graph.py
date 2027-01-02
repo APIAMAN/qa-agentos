@@ -358,7 +358,8 @@ async def test_target_changed_while_waiting_needs_a_new_approval(env, no_dispatc
     assert (await go(env, run_id, engine, gw, wf="wf-2"))["status"] == "waiting_for_approval"
     assert engine.requests == []
     [second] = [a for a in await approvals(env, run_id) if a.status == "pending"]
-    assert second.payload_hash != first.payload_hash and "other.example.com" in second.prompt_text
+    assert second.payload_hash != first.payload_hash
+    assert second.prompt_text.splitlines()[2] == "Addresses: https://other.example.com"
     await decide(env, second.id, "approved")
     await go(env, run_id, engine, gw, wf="wf-3")
     assert (await report_of(env, run_id)).approval_id == second.id

@@ -16,6 +16,7 @@ from qa_agentos.core.database import AsyncSessionLocal
 from qa_agentos.core.errors import APIError
 from qa_agentos.models.domain import Run
 from qa_agentos.modules.runs.pools import pool_for_run
+from qa_agentos.modules.targets.store import DatabaseTargetStore
 from qa_agentos.runtime.events import (
     TERMINAL_STATUSES,
     RunStateManager,
@@ -25,7 +26,7 @@ from qa_agentos.runtime.events import (
 from qa_agentos.runtime.executor import OutputSink, RunExecutor
 from qa_agentos.runtime.gateway.client import LiteLLMClient
 from qa_agentos.runtime.gateway.resolution import ModelResolver, ProviderPolicy
-from qa_agentos.runtime.testruns import TestEngine
+from qa_agentos.runtime.testruns import TargetStore, TestEngine
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from structlog import get_logger
@@ -70,6 +71,7 @@ class InlineDispatcher(RunDispatcher):
         output_sink: Optional[OutputSink] = None,
         tool_implementations: Optional[Dict[str, Any]] = None,
         test_engines: Optional[Mapping[str, TestEngine]] = None,
+        target_store: Optional[TargetStore] = None,
     ) -> None:
         self.session_factory = session_factory
         self.output_sink = output_sink
@@ -79,6 +81,7 @@ class InlineDispatcher(RunDispatcher):
             tool_implementations = make_tool_implementations(session_factory)
         self.tool_implementations = tool_implementations
         self.test_engines = test_engines
+        self.target_store = target_store or DatabaseTargetStore()
         self.litellm_client = litellm_client
         self.model_resolver = model_resolver
         from langgraph.checkpoint.memory import MemorySaver
@@ -167,6 +170,7 @@ class InlineDispatcher(RunDispatcher):
                     output_transform=run_output_transform,
                     tool_implementations=self.tool_implementations,
                     test_engines=self.test_engines,
+                    target_store=self.target_store,
                 )
                 await executor.execute_run(run)
                 await commit_and_publish(session)

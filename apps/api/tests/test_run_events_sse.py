@@ -275,3 +275,18 @@ async def test_api_events_invalid_ticket():
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         res = await client.get(f"/v1/runs/{uuid.uuid4()}/events?ticket=invalid-ticket-12345")
         assert res.status_code == 401
+
+
+async def test_stream_error_does_not_reveal_details():
+    """A broken Redis connection must not tell the client about internal hosts."""
+    subscription = MagicMock()
+    subscription.subscribe = AsyncMock()
+    subscription.unsubscribe = AsyncMock()
+    subscription.close = AsyncMock()
+    subscription.get_message = AsyncMock(side_effect=ConnectionError("Error connecting to redis-internal:6379"))
+    redis = MagicMock()
+    redis.pubsub.return_value = subscription
+    with patch("qa_agentos.runtime.pubsub.get_redis_client", AsyncMock(return_value=redis)):
+        frames = [frame async for frame in subscribe_run_events("p", "r")]
+    assert frames == [": error\n\n"]
+    subscription.unsubscribe.assert_awaited_once()

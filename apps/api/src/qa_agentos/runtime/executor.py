@@ -53,7 +53,7 @@ from qa_agentos.runtime.graph.builder import build_generic_react_graph
 from qa_agentos.runtime.graph.checkpointer import fenced_checkpointer
 from qa_agentos.runtime.graph.state import AgentState
 from qa_agentos.runtime.guard import RunGuard, RunStoppedError
-from qa_agentos.runtime.testruns import ENGINE_BY_KIND, TestEngine, TestRunContext, build_test_run_graph
+from qa_agentos.runtime.testruns import ENGINE_BY_KIND, TargetStore, TestEngine, TestRunContext, build_test_run_graph
 from qa_agentos.runtime.tools.dispatcher import ToolCallable, ToolDispatcher
 from qa_agentos.runtime.tools.errors import ToolInterruptedError
 
@@ -119,6 +119,7 @@ class RunExecutor:
         output_transform: Optional[OutputTransform] = None,
         tool_implementations: Optional[Dict[str, ToolCallable]] = None,
         test_engines: Optional[Mapping[str, TestEngine]] = None,
+        target_store: Optional[TargetStore] = None,
         check_interval: Optional[float] = None,
     ) -> None:
         self.session = session
@@ -136,6 +137,9 @@ class RunExecutor:
         for kind, engine in self.test_engines.items():
             if ENGINE_BY_KIND.get(kind) is not engine.engine:
                 raise ValueError(f"The {engine.engine} engine cannot run agents of kind '{kind}'")
+        if self.test_engines and target_store is None:
+            raise ValueError("Test engines need a target store")
+        self.target_store = target_store
         self.check_interval = check_interval or settings.RUN_CHECK_INTERVAL_SECONDS
 
     def _superseded(self, run: Run) -> RunExecutionResult:
@@ -449,11 +453,12 @@ class RunExecutor:
             "trace_id": run.langfuse_trace_id,
             "guard": guard,
         }
-        if test_engine is not None:
+        if test_engine is not None and self.target_store is not None:
             configurable["test_run"] = TestRunContext(
                 session=self.session,
                 run=run,
                 engine=test_engine,
+                targets=self.target_store,
                 attempt=self.assigned_attempt,
                 guard=guard,
                 can_pause=self.checkpointer is not None,

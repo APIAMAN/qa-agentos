@@ -28,6 +28,7 @@ from qa_agentos.modules.runs.output import run_output_sink, run_output_transform
 from qa_agentos.modules.runs.pools import AGENT_POOL, API_POOL, BROWSER_POOL
 from qa_agentos.modules.runs.recovery import fail_run_if_owned, reap_stale_runs
 from qa_agentos.modules.runs.sweeper import sweep_outbox
+from qa_agentos.modules.targets.store import DatabaseTargetStore
 from qa_agentos.runtime.events import (
     TERMINAL_STATUSES,
     RunStateManager,
@@ -40,7 +41,7 @@ from qa_agentos.runtime.gateway.client import LiteLLMClient
 from qa_agentos.runtime.gateway.errors import ModelGatewayError
 from qa_agentos.runtime.gateway.resolution import ModelResolver, ProviderPolicy
 from qa_agentos.runtime.graph.checkpointer import postgres_checkpointer
-from qa_agentos.runtime.testruns import TestEngine
+from qa_agentos.runtime.testruns import TargetStore, TestEngine
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from structlog import get_logger
@@ -255,6 +256,7 @@ async def execute_agent_run(
     output_sink: Optional[OutputSink] = run_output_sink,
     tool_implementations: Optional[Dict[str, Any]] = None,
     test_engines: Optional[Mapping[str, TestEngine]] = None,
+    target_store: Optional[TargetStore] = None,
 ) -> Dict[str, Any]:
     """Execute a run with fenced claims, durable checkpoints and guaranteed terminal states."""
     run_id_val = input_data.get("run_id") if isinstance(input_data, dict) else None
@@ -307,6 +309,7 @@ async def execute_agent_run(
                             else make_tool_implementations(session_factory)
                         ),
                         test_engines=test_engines,
+                        target_store=target_store or DatabaseTargetStore(),
                     )
                     result = await executor.execute_run(run)
         except NonRetryableException:

@@ -40,6 +40,14 @@ class Settings(BaseSettings):
     # restricted to ENVIRONMENT == "test" by the model resolver, even if listed here.
     MODEL_PROVIDER_ALLOWLIST: str = "nvidia_nim,gemini"
 
+    # Test targets. The key encrypts target credentials (Fernet, base64). Several keys may be given,
+    # comma-separated and newest first: the first encrypts, all of them decrypt. There is no default:
+    # without a key, credentials can be neither stored nor used.
+    TARGET_CREDENTIALS_KEY: Optional[SecretStr] = None
+    # Whether targets may use private addresses (localhost, 10.0.0.0/8, ...). Cloud metadata services
+    # stay blocked either way.
+    ALLOW_PRIVATE_TARGETS: bool = False
+
     # Dispatcher Configuration
     RUN_DISPATCHER: str = "inline"  # "inline" or "hatchet"
 

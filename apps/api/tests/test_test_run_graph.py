@@ -41,7 +41,13 @@ from qa_agentos.registry.loader import RegistryValidationError, load_agents_cata
 from qa_agentos.runtime.events import utc_now
 from qa_agentos.runtime.executor import RunExecutor
 from qa_agentos.runtime.guard import RunGuard, RunStoppedError
-from qa_agentos.runtime.testruns import PlanRejectedError, TargetUnavailableError, TestRunReport, TestTarget
+from qa_agentos.runtime.testruns import (
+    EngineFailedError,
+    PlanRejectedError,
+    TargetUnavailableError,
+    TestRunReport,
+    TestTarget,
+)
 from qa_agentos.runtime.testruns.approval import one_line
 from qa_agentos.runtime.testruns.verdict import build_report
 from sqlalchemy import update
@@ -113,10 +119,14 @@ class FakeEngine:
         self.requests: List[ExecutionRequest] = []
         self.stopped = 0
 
-    async def load_target(self, project_id: uuid.UUID, input_payload: Mapping[str, Any]) -> TestTarget:
+    # Also plays the target store.
+    async def load_target(self, session: Any, project_id: uuid.UUID, input_payload: Mapping[str, Any]) -> TestTarget:
         if not self.available:
             raise TargetUnavailableError("Target 'Shop staging' is disabled.")
         return self.target
+
+    async def load_credentials(self, session: Any, target_id: uuid.UUID, expires_at: Any) -> Any:
+        return ()
 
     def check_plan(self, document: Mapping[str, Any], target: TestTarget) -> TestPlan:
         bad = [c["id"] for c in document["cases"] if not target.policy.allows_method(c["method"])]
@@ -138,7 +148,7 @@ class FakeEngine:
 
 
 async def go(env, run_id, engine, gateway, attempt=1, wf="wf-1", **kw):  # noqa: F811
-    return await run_worker(env, run_id, gateway, attempt=attempt, wf=wf, test_engines={"api_test": engine}, **kw)
+    return await run_worker(env, run_id, gateway, attempt=attempt, wf=wf, **{"test_engines": {"api_test": engine}, "target_store": engine, **kw})
 
 
 async def new_run(env, **fields):  # noqa: F811
@@ -308,7 +318,7 @@ async def test_approval_before_the_worker_has_paused_still_runs_the_tests(env): 
 
     engine = FakeEngine(MAY_WRITE)
     run_id = await new_run(env)
-    dispatcher = InlineDispatcher(env["sf"], FakeGateway(always(WRITE)).client(), test_engines={"api_test": engine})
+    dispatcher = InlineDispatcher(env["sf"], FakeGateway(always(WRITE)).client(), test_engines={"api_test": engine}, target_store=engine)
     set_dispatcher(dispatcher)
     original = pubsub.publish_run_event
 
@@ -385,7 +395,7 @@ async def test_gate_refuses_to_wait_without_checkpoints(env):  # noqa: F811
     engine = FakeEngine(MAY_WRITE)
     async with env["sf"]() as s:
         run = await s.get(Run, run_id)
-        result = await RunExecutor(s, FakeGateway(always(WRITE)).client(), test_engines={"api_test": engine}).execute_run(run)
+        result = await RunExecutor(s, FakeGateway(always(WRITE)).client(), test_engines={"api_test": engine}, target_store=engine).execute_run(run)
     assert result.error_code == "CHECKPOINTS_REQUIRED" and engine.requests == [] and await approvals(env, run_id) == []
 
 
@@ -512,8 +522,9 @@ async def test_engine_error_is_retried_only_if_nothing_can_have_changed(env, no_
         assert "secret-token" not in report.model_dump_json() and len(engine.requests) == 1
     else:
         run_id = await new_run(env)
-        with pytest.raises(ConnectionError):
+        with pytest.raises(EngineFailedError, match="ConnectionError") as error:
             await go(env, run_id, engine, gw)
+        assert "secret-token" not in str(error.value) and error.value.__context__ is None
         await go(env, run_id, engine, gw, attempt=2)
         assert (await report_of(env, run_id)).verdict == "passed" and len(engine.requests) == 2
         steps = [(s.attempt, s.status) for s in (await load(env, run_id))["steps"] if s.step_type == "test_execution"]

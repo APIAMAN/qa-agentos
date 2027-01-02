@@ -2,7 +2,11 @@
 
 from qa_agentos.runtime.testruns.engine import (
     ENGINE_BY_KIND,
+    CredentialInfo,
+    CredentialsUnavailableError,
+    EngineFailedError,
     PlanRejectedError,
+    TargetStore,
     TargetUnavailableError,
     TestEngine,
     TestTarget,
@@ -12,7 +16,11 @@ from qa_agentos.runtime.testruns.verdict import TestRunReport, Verdict
 
 __all__ = [
     "ENGINE_BY_KIND",
+    "CredentialInfo",
+    "CredentialsUnavailableError",
+    "EngineFailedError",
     "PlanRejectedError",
+    "TargetStore",
     "TargetUnavailableError",
     "TestEngine",
     "TestRunContext",

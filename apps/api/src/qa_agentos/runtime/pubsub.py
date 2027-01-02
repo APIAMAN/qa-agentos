@@ -255,8 +255,8 @@ async def subscribe_run_events(
                 break
             except Exception as stream_exc:
                 logger.warning("Error in SSE event stream", error=str(stream_exc), channel=channel)
-                # Yield error comment or break
-                yield f": error {str(stream_exc)}\n\n"
+                # Details stay in the log: they can name internal hosts.
+                yield ": error\n\n"
                 break
     finally:
         try:

@@ -1,0 +1,3 @@
+{"time":"2026-12-02T19:30:00Z","level":"info","msg":"confirming reservation"}
+{"time":"2026-12-02T19:30:01Z","level":"error","msg":"reservation not confirmed","exception":{"type":"RangeError","message":"tax rate is out of range","stack":["at cityTax (/srv/hotel/tax.js:27:11)","at confirm (/srv/hotel/reservation.js:83:9)"]}}
+{"time":"2026-12-02T19:30:01Z","level":"error","msg":"POST /api/reservations returned 500"}

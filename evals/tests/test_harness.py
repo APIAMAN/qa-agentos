@@ -23,7 +23,7 @@ from qa_agentos.runtime.gateway.embeddings import HashingEmbedder
 from qa_evals.dataset import EVALS_DIR, load_dataset, load_outputs
 from qa_evals.judge import GatewayJudge
 from qa_evals.live import run_live
-from qa_evals.runner import EXIT_BELOW_THRESHOLD, EXIT_NOT_RUN, EXIT_PASS, evaluate
+from qa_evals.runner import EXIT_BELOW_THRESHOLD, EXIT_NOT_RUN, EXIT_PASS, ac1_verdict, evaluate
 
 DATASET = load_dataset()
 THRESHOLDS = yaml.safe_load((EVALS_DIR / "thresholds.yaml").read_text(encoding="utf-8"))
@@ -55,13 +55,64 @@ def test_reference_outputs_pass_every_deterministic_gate() -> None:
     assert report["meta"]["outputs_are_model_generated"] is False
 
 
+@pytest.mark.parametrize("version", ["v1", "v2"])
+def test_older_datasets_still_score_outputs_recorded_against_them(version: str) -> None:
+    """Logs and scored labels never change between versions, so scores stay comparable."""
+
+    def scored(dataset: Any) -> List[Any]:
+        return [(c.id, c.log_text, *(c.expected[k] for k in ("severity", "category", "primary_signature"))) for c in dataset.cases]
+
+    old = load_dataset(version=version)
+    assert scored(old) == scored(DATASET)[: len(old.cases)]
+    reference = load_outputs(old.root / "reference_outputs.json")
+    report = asyncio.run(
+        evaluate(mode="replay", dataset=old, outputs=reference, thresholds=THRESHOLDS, embedder=HashingEmbedder(256), duplicate_threshold=0.80)
+    )
+    assert report["exit_code"] == EXIT_PASS and report["meta"]["dataset"] == f"bug-analyzer/{version}"
+
+
+@pytest.mark.parametrize("version", ["holdout-v1", "holdout-v2"])
+def test_holdout_is_separate_from_ac1_and_scores(version: str) -> None:
+    holdout = load_dataset(version=version)
+    assert not {c.id for c in holdout.cases} & {c.id for c in DATASET.cases}
+    assert not {c.log_text for c in holdout.cases} & {c.log_text for c in DATASET.cases}
+    reference = load_outputs(holdout.root / "reference_outputs.json")
+    report = asyncio.run(
+        evaluate(mode="replay", dataset=holdout, outputs=reference, thresholds=THRESHOLDS, embedder=HashingEmbedder(256), duplicate_threshold=0.80)
+    )
+    assert report["exit_code"] == EXIT_PASS and report["gates"]["severity_accuracy"]["value"] == 1.0
+
+
+@pytest.mark.parametrize(
+    "wrong, missing, verdict",
+    [
+        (0, 0, "PASS"),
+        (1, 0, "PASS"),  # 15/16
+        (2, 0, "FAIL"),  # 14/16
+        (0, 1, "NOT VERIFIED"),  # 15/15 answered, but one case never ran
+        (1, 1, "NOT VERIFIED"),  # 15/16 is still possible
+        (2, 1, "FAIL"),  # 14/16 at best
+        (0, 7, "NOT VERIFIED"),  # fewer than 10 answered
+    ],
+)
+def test_ac1_verdict_never_passes_with_a_missing_case(wrong: int, missing: int, verdict: str) -> None:
+    outputs: Dict[str, Optional[Dict[str, Any]]] = copy.deepcopy(dict(REFERENCE))
+    ids = [c.id for c in DATASET.cases]
+    for case_id in ids[:wrong]:
+        outputs[case_id]["severity"] = "low"  # type: ignore[index]  # these cases are high
+    for case_id in ids[len(ids) - missing :]:
+        outputs[case_id] = None
+    result = ac1_verdict(_evaluate(outputs, mode="replay"))
+    assert (result["verdict"], result["cases_missing"]) == (verdict, missing)
+
+
 def test_severity_regression_fails_the_gate() -> None:
     degraded = copy.deepcopy(REFERENCE)
     for case_id in ["01-checkout-keyerror", "07-payment-go-panic"]:
         degraded[case_id]["severity"] = "low"
     report = _evaluate(degraded)
     gate = report["gates"]["severity_accuracy"]
-    assert gate["status"] == "failed" and gate["value"] == pytest.approx(12 / 14)  # below 9/10
+    assert gate["status"] == "failed" and gate["value"] == pytest.approx(14 / 16)  # below 9/10
     assert report["exit_code"] == EXIT_BELOW_THRESHOLD
     problems = {c["id"]: c["problems"] for c in report["cases"]}
     assert "severity low != critical" in problems["07-payment-go-panic"]
@@ -71,7 +122,7 @@ def test_one_wrong_severity_still_meets_ac1() -> None:
     nearly = copy.deepcopy(REFERENCE)
     nearly["06-ledger-deadlock"]["severity"] = "medium"
     report = _evaluate(nearly)
-    assert report["gates"]["severity_accuracy"]["value"] == pytest.approx(13 / 14)
+    assert report["gates"]["severity_accuracy"]["value"] == pytest.approx(15 / 16)
     assert report["gates"]["severity_accuracy"]["status"] == "passed"
 
 
@@ -179,7 +230,7 @@ def _scripted_agent_gateway() -> LiteLLMClient:
             answer: Dict[str, Any] = {"tool_calls": [{"tool": "log.parse", "version": "1.0.0", "input_data": {"artifact_id": artifact_id}}]}
         else:
             name = re.search(r'"name": "([^"]+)\.log"', tool_result).group(1)  # type: ignore[union-attr]
-            answer = REFERENCE[name]
+            answer = {k: v for k, v in REFERENCE[name].items() if k != "severity"}  # code adds the severity
         return httpx.Response(
             200,
             json={

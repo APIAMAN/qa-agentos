@@ -149,9 +149,8 @@ async def test_initial_sync_and_idempotency_postgres(pg_session: AsyncSession):
 
     versions = (await pg_session.execute(select(AgentVersion))).scalars().all()
     assert len(versions) == len(catalog.agents)
-    assert versions[0].version == "1.0.0"
-    assert versions[0].status == "active"
-    assert versions[0].activated_at is not None
+    assert sorted(v.version for v in versions) == sorted(a.version for a in catalog.agents)
+    assert all(v.status == "active" and v.activated_at is not None for v in versions)
 
     # 2. Second sync (Must be 100% idempotent with 0 mutations)
     result2 = await sync_registries(pg_session, registry_root=root)

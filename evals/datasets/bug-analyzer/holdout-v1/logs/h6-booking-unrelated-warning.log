@@ -1,0 +1,6 @@
+2026-11-25 18:00:00.001  WARN [boot] option 'seat.legacyMap' is deprecated
+2026-11-25 18:12:44.300 ERROR [booking] booking could not be created
+java.lang.IllegalStateException: seat map is not loaded
+	at com.acme.booking.SeatMap.reserve(SeatMap.java:51)
+	at com.acme.booking.BookingService.create(BookingService.java:97)
+2026-11-25 18:12:44.302 ERROR [http] POST /api/bookings returned 500

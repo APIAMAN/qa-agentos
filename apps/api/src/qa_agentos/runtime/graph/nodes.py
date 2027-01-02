@@ -203,6 +203,7 @@ async def generate_node(state: AgentState, config: RunnableConfig) -> Dict[str, 
             model=resolved_model,
             messages=chat_messages,
             temperature=state.get("parameters", {}).get("temperature", 0.1),
+            max_tokens=state.get("parameters", {}).get("max_output_tokens"),
             structured_output=structured_output,
             json_mode=tool_turn,
         )

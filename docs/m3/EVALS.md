@@ -12,24 +12,110 @@ evals/
   thresholds.yaml                  gates and the modes in which each is mandatory
   run.py                           CLI entry point (qa_evals/runner.py)
   embeddings_benchmark.py          D1 benchmark / threshold calibration
-  datasets/bug-analyzer/v1/
-    logs/*.log                     14 synthetic, sanitized log bundles
+  datasets/bug-analyzer/v1/        frozen: 14 cases, used by the 2026-12-02 evidence
+  datasets/bug-analyzer/v2/        frozen: the v1 cases plus 2
+  datasets/bug-analyzer/v3/        current: the v2 cases, re-frozen for parser 1.2.0
+  datasets/bug-analyzer/holdout-v1/  8 severity cases, used up (not part of AC1)
+  datasets/bug-analyzer/holdout-v2/  8 severity cases for prompt 2.1.1, run once per prompt (not part of AC1)
+    logs/*.log                     synthetic, sanitized log bundles (v3 reads those of v1 and v2)
     dataset.yaml                   labels, frozen log.parse signatures, duplicate / distinct pairs
     reference_outputs.json         hand-written reference reports (harness self-test only)
   qa_evals/                        dataset, scoring, judge (DeepEval G-Eval), live runner
   tests/test_harness.py            gate mechanics (keyless)
 ```
 
-## 2. Golden dataset v1
+## 2. Golden dataset v3
 
-14 cases written for QA AgentOS (no customer data; the credentials, tokens and emails in fixtures
+16 cases written for QA AgentOS (no customer data; the credentials, tokens and emails in fixtures
 are fake and exist to exercise redaction): Python, JVM, Node, Go, JSON-lines, PostgreSQL, nginx
-access/error logs; severities critical ×2, high ×6, medium ×4, low ×2; an exact duplicate pair
+access/error logs; severities critical ×2, high ×7, medium ×5, low ×2; an exact duplicate pair
 (01/02), a near-duplicate pair with a different signature (03/04), a same-message/different-code
 pair that must not merge (05/14), a warnings-only log and an empty log.
 
-Severity and category are labeled by hand with the rubric in `prompts/bug-analyzer/1.0.0.md`.
-`expected.signatures` are the reviewed, frozen output of `log.parse` (parser 1.0.0); the backend
+v2 (2026-12-26) keeps every v1 case and label and adds 15 (the fallback works: `medium`) and 16 (the
+fallback fails too: `high`). It goes with parser 1.1.0, which returns warning messages, and prompt
+1.1.0: in the 2026-12-02 runs the model rated 05 and 14 too high, and the parser had dropped the
+warnings that show the fallback. With 16 cases AC1 needs 15 correct.
+Replay older outputs with `--dataset-version v1` or `v2`.
+
+v3 (2026-12-26) has the same logs and severity / category labels. Parser 1.2.0 no longer drops errors logged
+after a Go panic, so 07 now has 3 errors: the crash loop and "charges are not being processed", the reason it
+is `critical`, had been hidden from the model.
+
+**Local run, 2026-12-26 (prompt 1.1.0, `qwen3:4b-instruct` on Ollama, CPU): AC1 FAIL.** 13 of 16 correct:
+14 and 15 were rated `high` although the reports mention the fallback, and 10 gave no output (Ollama ran
+out of memory). Prompt 1.2.0 (ordered severity rules) did not help: 13 of 16, and 5 of 8 on the holdout.
+
+**Two-step severity (agent 2.0.0).** The model reports facts and code decides the severity
+([BUG_ANALYZER.md](BUG_ANALYZER.md) §3). A prototype with the same prompt text scored, on the same local
+model: 13 of 16 and 7 of 8 with parser 1.1.0; **15 of 16** and 7 of 8 with parser 1.2.0. Read this with care:
+it is one run per setup, some cases changed between runs with identical input, and the design was made after
+seeing all 24 cases. Category accuracy (0.625) stayed below its gate and G-Eval was not run.
+
+**Agent 2.0.0, three runs, 2026-12-26 (commit `774a077`, `qwen3:4b-instruct` on Ollama, CPU): AC1 FAIL in all three.**
+Each run used a different case order and an 8,192-token context.
+
+| | Run 1 | Run 2 | Run 3 | Min |
+|---|---|---|---|---|
+| Severity correct | 13/16 (0.812) | 14/16 (0.875) | 14/16 (0.875) | 0.90 |
+| Category accuracy | 0.625 | 0.625 | 0.625 | 0.70 |
+| Signatures, grounding, duplicates | 1.000 | 1.000 | 1.000 | |
+
+So the prototype's 15 of 16 was not repeatable. The same three cases caused every severity miss, each time
+because the model reported a wrong fact that the prompt already covers: 12 (`medium`→`high`, 3 of 3: emails
+called `core`), 10 (`medium`→`high`, 2 of 3: timed-out queries called `failed`) and 06 (`high`→`medium`, 2 of 3:
+"retry scheduled" taken as a result). The other 13 cases, including all fallback cases, were right every time.
+Category missed the same six cases every time: 03, 04, 06, 07, 12, 15. Every case gave a valid report without
+a repair; the longest reply was 667 tokens. G-Eval was not run (no judge model). About 28 minutes per run.
+
+**Prompt 2.1.0** defines each category, which 2.0.0 only listed; the severity text is unchanged. The definitions
+were written after seeing these misses, so a better score on the same cases is weak evidence.
+On `gemini-3.5-flash-lite` (2026-12-28) three full AC1 runs scored 14, 15 and 15 of 16, so one run was below the
+gate; the AC4 run was stopped by provider errors. Every severity miss was 01 or 02: a failed order reported as
+`payments_not_processed`, which makes it `critical`.
+
+**Prompt 2.1.1** (active since 2026-12-28) changes one line: `payments_not_processed` needs errors that show the
+payment step itself failing. `holdout-v2` was written for it: 3 `critical` cases where payments fail, 3 `high` where
+an order, booking or checkout fails before payment, and 2 `medium` where the payment went through.
+
+Results on `gemini-3.5-flash-lite` (2026-12-28), run with `--prompt-file` before the prompt was activated:
+
+| | Severity correct | Other gates |
+|---|---|---|
+| `holdout-v2`, prompt 2.1.0 | 8/8 | all passed |
+| `holdout-v2`, prompt 2.1.1 | 8/8 | all passed |
+| v3, prompt 2.1.1, run 1 | 16/16 | all passed |
+| v3, prompt 2.1.1, run 2 | 16/16 | passed, but faithfulness not scored (call limit reached) |
+
+These four runs are not AC1 results: a planned third v3 run was not made and run 2 is incomplete.
+
+**Agent 2.1.1, official runs, 2027-01-02 (`gemini-3.5-flash-lite`): AC1 PASS in all three runs, AC4 PASS.**
+
+| | AC1 run 1 | AC1 run 2 | AC1 run 3 | AC4 baseline | AC4 weakened | Min |
+|---|---|---|---|---|---|---|
+| Severity correct | 16/16 | 16/16 | 16/16 | 16/16 | 5/16 (0.312) | 0.90 |
+| Category accuracy | 0.938 | 0.938 | 0.875 | 0.938 | 0.062 | 0.70 |
+| Signature accuracy | 1.000 | 1.000 | 1.000 | 1.000 | 0.000 | 0.90 |
+| Grounding, duplicate recall and precision | 1.000 | 1.000 | 1.000 | 1.000 | 0.000 | 1.00 |
+| Faithfulness (G-Eval) | 1.000 | 1.000 | 1.000 | 0.981 | 0.000 | 0.70 |
+
+All 16 weakened cases gave an output, so that run failed on quality and not on provider errors. The only misses of
+agent 2.1.1 were in category: 11 (`other` for `configuration`, every run) and 16 (`integration` for `availability`,
+AC1 run 3). The preflight and the four runs made 246 calls, about $0.20 at paid prices. HTTP 503 was retried up to
+five times per call (4 retries in total); any other provider error would have stopped the test. Raw reports:
+[evidence/2027-01-02](evidence/2027-01-02/README.md).
+
+Read this with care: the 2.1.1 wording was written after seeing 01 and 02, and `holdout-v2` scored 8/8 with 2.1.0
+too, so it shows no harm but not that the change generalizes. The judge is the same model as the agent, so the
+faithfulness score may be generous; the other gates do not use a judge. AC4 was run once.
+
+**Holdout (`--dataset-version holdout-v1`).** Prompt 1.2.0 was written with 14 and 15 in view, so v2 alone
+cannot show that it generalizes. The 8 holdout cases (4 `medium`, 3 `high`, 1 `critical`) were written after
+that prompt was final, but they have since been used to judge the two-step design: **they are used up. Add new
+cases before claiming that it generalizes.**
+
+Severity and category are labeled by hand, severity with the definitions in `prompts/bug-analyzer/1.2.0.md`.
+`expected.signatures` are the reviewed, frozen output of `log.parse` (parser 1.2.0); the backend
 suite fails if the parser drifts from them (`test_parser_matches_golden_signatures`). Changing the
 parser's output requires bumping `PARSER_VERSION` and the dataset version.
 
@@ -101,7 +187,7 @@ export LITELLM_ENDPOINT=http://localhost:4000 LITELLM_MASTER_KEY=<local master k
 
 uv run --project evals python evals/run.py --mode ac4 --dry-run                      # plan, no calls
 uv run --project evals python evals/run.py --mode preflight --allow-live            # 2 calls
-uv run --project evals python evals/run.py --mode live --allow-live --max-calls 50  # AC1 (14 cases)
+uv run --project evals python evals/run.py --mode live --allow-live --max-calls 50  # AC1 (16 cases)
 uv run --project evals python evals/run.py --mode ac4 --allow-live --max-calls 100  # AC4 baseline vs weakened
 
 # free tier with a small daily quota: run subsets on different days, then merge
@@ -114,6 +200,7 @@ uv run --project evals python evals/run.py --mode replay --outputs evals/results
 Exit codes: 0 pass · 1 a gate below threshold (AC4: baseline failed or weakened prompt not caught) ·
 2 not run (refused, missing config, quota/limit reached, failed runs). `ac1.verdict` is `PASS` only
 for >= 10 model-generated cases with >= 90 % correct severity; fewer cases give `NOT VERIFIED`.
+A case without an output blocks `PASS`: the verdict is `NOT VERIFIED`, or `FAIL` if 90 % is already out of reach.
 
 ### Model access and free tier (verified 2026-11-25 with the local key)
 
@@ -134,7 +221,7 @@ for >= 10 model-generated cases with >= 90 % correct severity; fewer cases give 
 - Free-tier status cannot be read through the API. Check the project's tier at
   `aistudio.google.com/projects` (Free = no linked billing; Tier 1 = billing linked, all usage
   charged) and limits at `aistudio.google.com/rate-limit`. The rate-limits page publishes no RPM/RPD for
-  these models. **AC1/AC4 runs wait for that confirmation.**
+  these models.
 - Same model as agent and judge (if both are 3.5 Flash-Lite) risks self-preference bias in G-Eval;
   the deterministic gates (severity, signature, grounding) are unaffected.
 
@@ -206,5 +293,5 @@ evidence** (`ac1.verdict` NOT VERIFIED).
 - ~~Gemini-compatible nullable fields~~: fixed in `runtime/gateway/client.py` (2026-11-25).
 - ~~Strict output schema on tool-request turns~~: fixed in `runtime/graph/nodes.py` (Option 1, 2026-11-25).
 - ~~Repair turns in JSON object mode~~: fixed in `runtime/graph/nodes.py` (2026-12-02).
-- **Baseline severity accuracy** (AC1/AC4 blocker): 11-12/14 on `gemini-3.5-flash-lite`; see `docs/m3/evidence/2026-12-02/`.
+- ~~Baseline severity accuracy~~ (AC1/AC4 blocker): resolved with agent 2.1.1, 16/16 in every official run (2027-01-02, §2).
 - The 0.70 faithfulness minimum is a starting point; set it from the first real runs.

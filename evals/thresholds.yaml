@@ -1,7 +1,7 @@
-# Bug Analyzer evaluation gates (evals/README.md). A metric listed for a mode is mandatory in that
+# Bug Analyzer evaluation gates (docs/m3/EVALS.md). A metric listed for a mode is mandatory in that
 # mode: below `min` fails the gate (exit 1); unable to compute fails the gate too (exit 2).
 # Raise thresholds deliberately, never lower them to turn a red build green.
-dataset: bug-analyzer/v1
+dataset: bug-analyzer/v3
 metrics:
   severity_accuracy:      # AC1: correct severity on >= 9/10 golden cases
     min: 0.90

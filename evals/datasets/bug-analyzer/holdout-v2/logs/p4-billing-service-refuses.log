@@ -1,0 +1,10 @@
+2026-12-04 21:05:00.200 ERROR [shop] invoice could not be settled
+com.acme.shop.ServiceDownException: billing service refused the connection
+	at com.acme.shop.BillingClient.settle(BillingClient.java:58)
+	at com.acme.shop.PayController.pay(PayController.java:36)
+2026-12-04 21:05:00.203 ERROR [http] POST /api/pay returned 503
+2026-12-04 21:05:44.910 ERROR [shop] invoice could not be settled
+com.acme.shop.ServiceDownException: billing service refused the connection
+	at com.acme.shop.BillingClient.settle(BillingClient.java:58)
+	at com.acme.shop.PayController.pay(PayController.java:36)
+2026-12-04 21:05:44.913 ERROR [http] POST /api/pay returned 503

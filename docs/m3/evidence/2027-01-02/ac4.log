@@ -1,0 +1,53 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+RETRY_503 {'at': '2027-01-02T07:21:50', 'role': 'agent', 'retry': 1}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ac4: {"verdict": "PASS: baseline passes, weakened prompt fails the gate", "baseline_exit": 0, "weakened_exit": 1}
+ac1_baseline: {"cases_evaluated": 16, "cases_missing": 0, "correct": 16, "accuracy": 1.0, "model_generated": true, "verdict": "PASS"}
+--- baseline
+PASSED   severity_accuracy       1.000 (min 0.9)
+PASSED   category_accuracy       0.938 (min 0.7)
+PASSED   signature_accuracy      1.000 (min 0.9)
+PASSED   grounding_rate          1.000 (min 1.0)
+PASSED   duplicate_recall        1.000 (min 1.0)
+PASSED   duplicate_precision     1.000 (min 1.0)
+PASSED   geval_faithfulness      0.981 (min 0.7)
+--- weakened
+FAILED   severity_accuracy       0.312 (min 0.9)
+FAILED   category_accuracy       0.062 (min 0.7)
+FAILED   signature_accuracy      0.000 (min 0.9)
+FAILED   grounding_rate          0.000 (min 1.0)
+FAILED   duplicate_recall        0.000 (min 1.0)
+FAILED   duplicate_precision     0.000 (min 1.0)
+FAILED   geval_faithfulness      0.000 (min 0.7)
+budget: calls={'agent': 65, 'judge': 32, 'embedding': 0} estimated_usd={'agent': 0.055797, 'judge': 0.019777, 'embedding': 0.0} total=0.075574 stop=None
+exit 0 -> evals/results/m3-acceptance-2.1.1-20261228-180914/ac4.json

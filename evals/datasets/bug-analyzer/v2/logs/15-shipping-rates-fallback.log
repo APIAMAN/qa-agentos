@@ -1,0 +1,17 @@
+2026-11-15 11:20:03,100 INFO  [shipping] quote request cart=c-501
+2026-11-15 11:20:06,104 ERROR [shipping] live rate lookup failed
+Traceback (most recent call last):
+  File "/app/shipping/quote.py", line 48, in quote
+    rates = carrier.live_rates(parcel)
+  File "/app/shipping/carrier.py", line 77, in live_rates
+    raise CarrierTimeoutError("carrier did not answer within 3000ms")
+shipping.errors.CarrierTimeoutError: carrier did not answer within 3000ms
+2026-11-15 11:20:06,106 WARN  [shipping] using standard flat rates; delivery options still offered
+2026-11-15 11:21:40,220 ERROR [shipping] live rate lookup failed
+Traceback (most recent call last):
+  File "/app/shipping/quote.py", line 48, in quote
+    rates = carrier.live_rates(parcel)
+  File "/app/shipping/carrier.py", line 77, in live_rates
+    raise CarrierTimeoutError("carrier did not answer within 3000ms")
+shipping.errors.CarrierTimeoutError: carrier did not answer within 3000ms
+2026-11-15 11:21:40,222 WARN  [shipping] using standard flat rates; delivery options still offered

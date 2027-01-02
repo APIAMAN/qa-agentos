@@ -1,0 +1,9 @@
+2026-11-23 15:00:01,000 INFO  [billing] rendering invoice
+2026-11-23 15:00:01,420 ERROR [billing] pdf rendering failed
+Traceback (most recent call last):
+  File "/app/billing/invoice.py", line 73, in render
+    return pdf.layout(rows)
+  File "/app/billing/pdf.py", line 210, in layout
+    raise ValueError("table is wider than the page")
+ValueError: table is wider than the page
+2026-11-23 15:00:01,460 WARN  [billing] invoice sent as plain text

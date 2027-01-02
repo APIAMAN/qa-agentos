@@ -1,0 +1,4 @@
+{"time":"2026-11-26T06:20:00Z","level":"error","msg":"token cache lookup failed","exception":{"type":"TimeoutError","message":"cache did not respond","stack":["at get (/srv/auth/cache.js:25:9)","at login (/srv/auth/login.js:61:14)"]}}
+{"time":"2026-11-26T06:20:00Z","level":"warn","msg":"reading the account from the database"}
+{"time":"2026-11-26T06:20:04Z","level":"error","msg":"database lookup failed; login rejected"}
+{"time":"2026-11-26T06:20:04Z","level":"error","msg":"POST /api/login returned 503"}

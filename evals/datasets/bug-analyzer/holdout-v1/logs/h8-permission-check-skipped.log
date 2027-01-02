@@ -1,0 +1,8 @@
+2026-11-27 22:15:30,500 ERROR [gateway] permission check failed
+Traceback (most recent call last):
+  File "/app/gateway/middleware.py", line 58, in authorize
+    decision = policy.check(user, route)
+  File "/app/gateway/policy.py", line 34, in check
+    raise PolicyServiceError("policy service unreachable")
+gateway.errors.PolicyServiceError: policy service unreachable
+2026-11-27 22:15:30,502 WARN  [gateway] permission check skipped; request to /admin/export allowed

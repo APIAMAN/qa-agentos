@@ -20,6 +20,7 @@ from qa_agentos.core.config import Settings
 from qa_agentos.core.database import Base
 from qa_agentos.models.domain import AgentDefinition, AgentVersion, Artifact, ModelCall, Project, Run, RunStep
 from qa_agentos.modules.bugs.tools import LOG_PARSE_IMPLEMENTATION, make_log_parse
+from qa_agentos.modules.runs.output import run_output_transform
 from qa_agentos.registry.sync import sync_registries
 from qa_agentos.runtime import pubsub as pubsub_module
 from qa_agentos.runtime import storage as storage_module
@@ -129,6 +130,7 @@ async def run_live(
                     db,
                     gateway,
                     model_resolver=resolver,
+                    output_transform=run_output_transform,  # adds severity, as in production
                     tool_implementations={LOG_PARSE_IMPLEMENTATION: make_log_parse(factory)},
                 )
                 try:

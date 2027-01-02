@@ -1,0 +1,4 @@
+{"time":"2026-11-22T00:05:00Z","level":"info","msg":"refreshing exchange rates"}
+{"time":"2026-11-22T00:05:10Z","level":"error","msg":"rate refresh failed","exception":{"type":"ConnectionError","message":"rates provider unreachable","stack":["at fetchRates (/srv/currency/provider.js:19:11)","at refresh (/srv/currency/refresh.js:42:5)"]}}
+{"time":"2026-11-22T00:10:10Z","level":"error","msg":"rate refresh failed","exception":{"type":"ConnectionError","message":"rates provider unreachable","stack":["at fetchRates (/srv/currency/provider.js:19:11)","at refresh (/srv/currency/refresh.js:42:5)"]}}
+{"time":"2026-11-22T00:10:11Z","level":"warn","msg":"converting prices with rates from the previous day"}

@@ -183,17 +183,31 @@ def subset(dataset: Dataset, case_ids: Optional[List[str]]) -> Dataset:
 
 
 def ac1_verdict(report: Mapping[str, Any]) -> Dict[str, Any]:
-    """AC1: correct severity on >= 9/10 golden cases (needs at least 10 evaluated, model-generated cases)."""
+    """AC1: correct severity on >= 9/10 golden cases (needs at least 10 evaluated, model-generated cases).
+
+    A case without an output is never left out of the verdict: PASS needs every case, and FAIL is
+    given early only when even correct answers for the missing cases could not reach 9/10.
+    """
     scored = [c for c in report["cases"] if "actual" in c]
     correct = sum(1 for c in scored if c["actual"].get("severity") == c["expected"]["severity"])
+    total = len(report["cases"])
+    missing = total - len(scored)
     enough = len(scored) >= 10
     rate = correct / len(scored) if scored else 0.0
+    model_generated = bool(report["meta"].get("outputs_are_model_generated"))
+    if not enough:
+        verdict = "NOT VERIFIED"
+    elif (correct + missing) / total < 0.9 or not model_generated:
+        verdict = "FAIL"
+    else:
+        verdict = "NOT VERIFIED" if missing else "PASS"
     return {
         "cases_evaluated": len(scored),
+        "cases_missing": missing,
         "correct": correct,
         "accuracy": round(rate, 4),
-        "model_generated": bool(report["meta"].get("outputs_are_model_generated")),
-        "verdict": "PASS" if enough and rate >= 0.9 and report["meta"].get("outputs_are_model_generated") else ("NOT VERIFIED" if not enough else "FAIL"),
+        "model_generated": model_generated,
+        "verdict": verdict,
     }
 
 
@@ -278,8 +292,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--mode", choices=["reference", "replay", *LIVE_MODES], default="reference")
     ap.add_argument("--outputs", type=pathlib.Path, action="append", help="recorded outputs JSON (replay; repeat to merge)")
     ap.add_argument("--thresholds", type=pathlib.Path, default=EVALS_DIR / "thresholds.yaml")
-    ap.add_argument("--out", type=pathlib.Path, default=EVALS_DIR / "results" / "bug-analyzer-v1.json")
+    ap.add_argument("--out", type=pathlib.Path, default=EVALS_DIR / "results" / "bug-analyzer-v3.json")
     ap.add_argument("--embedder", choices=["fake", "gateway"], default="fake", help="duplicate-gate embedder (default fake: no embedding calls)")
+    ap.add_argument("--dataset-version", choices=["v1", "v2", "v3", "holdout-v1", "holdout-v2"], default="v3", help="v1, v2: replay outputs recorded on them; holdout-*: severity cases kept out of prompt work")
     ap.add_argument("--cases", default=None, help="comma-separated case ids (default: all)")
     ap.add_argument("--max-cases", type=int, default=None)
     ap.add_argument("--prompt-file", type=pathlib.Path, default=None, help="live: run the agent with this system prompt instead")
@@ -292,7 +307,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = ap.parse_args(argv)
     env = os.environ
     case_ids = [c.strip() for c in args.cases.split(",") if c.strip()] if args.cases else None
-    dataset = subset(load_dataset(), case_ids)
+    dataset = subset(load_dataset(version=args.dataset_version), case_ids)
     if args.max_cases:
         dataset = subset(dataset, [c.id for c in dataset.cases[: args.max_cases]])
     thresholds = yaml.safe_load(args.thresholds.read_text(encoding="utf-8"))
@@ -363,7 +378,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             errors[case_id] = f"not run: {budget.stop_reason or 'catalog spend cap reached'}"
         extra = {"prompt": label, "agent": live.agent, "models": live.models, "tool_calls": live.tool_calls, "catalog_cost_usd": round(live.cost_usd, 6)}
         recorded = args.out.with_name(f"{args.out.stem}-{label}-outputs.json")
-        recorded.write_text(json.dumps({"dataset": "bug-analyzer/v1", "meta": extra, "outputs": outputs}, indent=2), encoding="utf-8")
+        recorded.write_text(json.dumps({"dataset": f"{dataset.name}/{dataset.version}", "meta": extra, "outputs": outputs}, indent=2), encoding="utf-8")
         return outputs, errors, extra
 
     async def run() -> Tuple[int, Dict[str, Any]]:

@@ -140,12 +140,15 @@ class InlineDispatcher(RunDispatcher):
                     run.resume_requested_at = None
                     await session.commit()
 
+                from qa_agentos.modules.runs.output import run_output_transform
+
                 executor = RunExecutor(
                     session,
                     self.litellm_client,
                     model_resolver=self.model_resolver,
                     checkpointer=self.checkpointer,
                     output_sink=self.output_sink,
+                    output_transform=run_output_transform,
                     tool_implementations=self.tool_implementations,
                 )
                 await executor.execute_run(run)

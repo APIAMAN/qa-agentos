@@ -9,10 +9,11 @@ semantics the pipeline relies on: [M3_RELIABILITY.md](M3_RELIABILITY.md) (M3-R).
 ```
 POST /v1/artifacts (log bundle, type log|text|json)
 POST /v1/runs {agent: bug-analyzer, input: {log_artifact_id}}
-  └─ worker → RunExecutor (generic runtime, unchanged)
+  └─ worker → RunExecutor (generic runtime)
        generate  → model asks for log.parse(artifact_id)
        tool      → log.parse (deterministic, sanitized summary; raw log never reaches the model)
        generate  → bug report JSON (validated against the agent output_schema, repaired ≤ 2×)
+       transform → bug_severity: code adds `severity` from the reported facts
        succeeded → run_output_sink (same transaction as the succeeded state)
                      ├─ output artifact  bug-analyzer-<run>.json
                      └─ bug_store        exact signature → embedding (+ structural guard) → new cluster
@@ -22,7 +23,7 @@ POST /v1/runs/{id}/report:export    immutable JSON + HTML version (artifacts)
 ```
 
 Nothing here is a second runtime: the agent is YAML (`agents/bug-analyzer.yaml`,
-`prompts/bug-analyzer/1.0.0.md`), the tool is a registry entry (`tools.yaml`), and both run through
+`prompts/bug-analyzer/2.1.1.md`), the tool is a registry entry (`tools.yaml`), and both run through
 the existing dispatcher, gateway, approvals, retries, fencing and reaper.
 
 ## 2. `log.parse` (deterministic tool)
@@ -32,10 +33,11 @@ Code: `runtime/tools/builtin/logparse.py` (pure) and `modules/bugs/tools.py` (ar
 | Aspect | Behaviour |
 |---|---|
 | Formats | Python tracebacks, JVM traces (`Caused by`), Node errors, Go panics, JSON lines, leveled text, HTTP access logs (5xx) |
-| Output | `signatures[]` (id, kind, exception_type, normalized message, level, count, first/last seen, top 5 frames, 3 samples), `primary_signature`, counts, `time_window`, `redactions`, `truncated`; schema in `tools.yaml` |
+| Output | `signatures[]` (id, kind, exception_type, normalized message, level, count, first/last seen, top 5 frames, 3 samples), `warnings[]` (since parser 1.1.0: normalized message, count, first/last seen; no signature id, context only), `primary_signature`, counts, `time_window`, `redactions`, `truncated`; schema in `tools.yaml` |
 | Signature | `sig_` + 16 hex of SHA-256(exception type, normalized message, top 3 frames). Ids, UUIDs, numbers, timestamps, line/column numbers are normalized away, so recurrences match |
 | Redaction | Private keys, JWTs, bearer/basic tokens, AWS/Stripe/GitHub/Slack/NVIDIA/Google/QA-AgentOS keys, URL passwords, `password=`/`token=`/`api_key:`/`cookie` values, emails, card-like numbers. Applied before parsing, so samples and messages are clean |
-| Limits | artifact ≤ 2 MiB parsed (MinIO range read; larger objects are never read whole), inline `text` ≤ 64 KiB, ≤ 25 signatures, lines clipped at 500 chars |
+| Limits | artifact ≤ 2 MiB parsed (MinIO range read; larger objects are never read whole), inline `text` ≤ 64 KiB, ≤ 25 signatures, ≤ 10 distinct warnings (most frequent first), lines clipped at 500 chars |
+| Go panics | The stack trace is one error; log lines after it (restarts, crash loops) are parsed on their own (parser 1.2.0; earlier versions dropped up to 60 of them) |
 | Isolation | `artifact_id` is resolved only inside the run's project; "not found" and "other project" give the same error |
 | Errors | Bad input → `TOOL_INPUT_INVALID` (not retried); storage errors are transient (retried by the dispatcher policy) |
 
@@ -45,12 +47,30 @@ The artifact-capable implementation is injected with the new optional
 
 ## 3. Bug Analyzer agent
 
-`agents/bug-analyzer.yaml`: input `{log_artifact_id, context?, environment?}`; output `title`,
-`severity` (`critical|high|medium|low`), `category`, `summary`, `root_cause`, `primary_signature`,
+`agents/bug-analyzer.yaml`: input `{log_artifact_id, context?, environment?}`; model output `title`,
+the severity facts (below), `category`, `summary`, `root_cause`, `primary_signature`,
 `evidence[{signature, detail}]`, `repro_steps`, `affected_component`, `confidence`. Allowed tools:
 `log.parse@1.0.0`. Parameters: `temperature 0`, `max_steps 4`, `max_repairs 2`,
-`output_sinks: [bug_store]`. The prompt carries the severity rubric and forbids citing signature ids
-that `log.parse` did not return.
+`max_output_tokens 2048`, `output_transforms: [bug_severity]`, `output_sinks: [bug_store]`. The prompt
+forbids citing signature ids that `log.parse` did not return.
+
+**Severity is decided by code (since agent 2.0.0).** The model reports facts and never a severity:
+`urgent_harm` (`none`, `core_service_down`, `data_lost_or_corrupted`, `security_exposed`,
+`payments_not_processed`), `user_flow` (`core`, `non_core`) and `user_outcome` (`worked`, `reduced`, `slow`,
+`failed`). `modules/bugs/severity.py` applies the first rule that matches:
+
+| Facts | Severity |
+|---|---|
+| any `urgent_harm` | `critical` |
+| the parser found no errors | `low` |
+| `failed` in a `core` flow | `high` |
+| anything else | `medium` |
+
+The stored output has the facts and `severity`, so reports, duplicate detection and evals read it as before.
+The step runs before the output is saved; if it cannot run, the run fails with `OUTPUT_TRANSFORM_FAILED`.
+Prompt 2.1.0 adds a definition for each `category`; the severity facts and rules are the same as in 2.0.0.
+Prompt 2.1.1 narrows `payments_not_processed` to errors that show the payment step itself failing.
+The report page and HTML export show `severity` but not the facts (they are in the run's output JSON).
 
 Permissions: `artifact:read` and `member`. Registry sync does not set
 `ToolDefinition.required_permission` (DB default `member`), so every tool-using agent must hold it
@@ -238,10 +258,10 @@ an ANN index applies (1536 dims, migration 0006) the search is an exact scan of 
 
 | # | Status | Notes |
 |---|---|---|
-| AC1 | NOT VERIFIED | Local live command ready (EVALS.md §5); blocked on an available agent model (gemini-2.5-flash is 404 for this account) |
+| AC1 | PASS | Agent 2.1.1 on `gemini-3.5-flash-lite`, three runs (2027-01-02): severity 16/16 each, every gate passed ([EVALS.md](EVALS.md) §2) |
 | AC2 | PASS with fake embedder | Exact matching verified with shipped defaults; embedding path verified with the fake embedder; Gemini verified live: precision/recall 1.0 at threshold 0.95 (reference outputs) |
 | AC3 | PASS | Including a real MinIO round trip |
-| AC4 | PARTIAL | Gate + `ac4` comparison proven with scripted model/judge; real-model run needs agent model + D2 judge decisions |
+| AC4 | PASS | One local `--mode ac4` run (2027-01-02): the baseline passed every gate, the weakened prompt failed every gate ([EVALS.md](EVALS.md) §2) |
 
 ## 9. Known limitations
 

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import pathlib
 import uuid
 from typing import Any, Dict, List, Tuple
 from unittest.mock import patch
@@ -14,6 +13,7 @@ import pytest
 import yaml
 from qa_agentos.models.domain import AgentDefinition, AgentVersion, Artifact, Project, Run, RunStep, ToolDefinition
 from qa_agentos.modules.bugs.tools import LOG_PARSE_IMPLEMENTATION, make_log_parse, make_tool_implementations
+from qa_agentos.modules.runs.output import run_output_transform
 from qa_agentos.registry.loader import find_registry_root, load_registry_catalog
 from qa_agentos.registry.sync import sync_registries
 from qa_agentos.runtime.executor import RunExecutor
@@ -23,6 +23,8 @@ from qa_agentos.runtime.tools.builtin.logparse import (
     MAX_INLINE_CHARS,
     MAX_INPUT_BYTES,
     MAX_SIGNATURES,
+    MAX_WARNINGS,
+    PARSER_VERSION,
     log_parse,
     parse_log_text,
     redact_secrets,
@@ -34,9 +36,11 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from test_report_export import FakeStorage
 
 REPO = find_registry_root()
-DATASET_DIR = REPO / "evals" / "datasets" / "bug-analyzer" / "v1"
+DATASET_DIR = REPO / "evals" / "datasets" / "bug-analyzer" / "v3"
 DATASET = yaml.safe_load((DATASET_DIR / "dataset.yaml").read_text(encoding="utf-8"))
 CASES = {c["id"]: c for c in DATASET["cases"]}
+REFERENCE = json.loads((DATASET_DIR / "reference_outputs.json").read_text(encoding="utf-8"))["outputs"]
+FACTS = ("urgent_harm", "user_flow", "user_outcome")
 
 
 def _log(case_id: str) -> str:
@@ -61,6 +65,20 @@ def test_parser_matches_golden_signatures(case_id: str) -> None:
     assert [s["signature"] for s in out["signatures"]] == expected["signatures"]
     assert out["error_count"] == expected["error_count"]
     jsonschema.validate(out, _tool_contract("log.parse").output_schema)
+
+
+@pytest.mark.parametrize("version", ["holdout-v1", "holdout-v2"])
+def test_holdout_signatures_match_the_parser(version: str) -> None:
+    root = DATASET_DIR.parent / version
+    doc = yaml.safe_load((root / "dataset.yaml").read_text(encoding="utf-8"))
+    assert doc["parser_version"] == PARSER_VERSION and len(doc["cases"]) == 8
+    for case in doc["cases"]:
+        out = parse_log_text((root / case["log"]).read_text(encoding="utf-8"))
+        assert [s["signature"] for s in out["signatures"]] == case["expected"]["signatures"], case["id"]
+        assert out["primary_signature"] == case["expected"]["primary_signature"]
+        assert out["error_count"] == case["expected"]["error_count"]
+        if version == "holdout-v1":
+            assert out["warnings"], case["id"]  # every holdout-v1 case turns on what a warning says
 
 
 def test_parser_is_deterministic_and_redacts() -> None:
@@ -131,6 +149,86 @@ def test_parser_edge_cases_and_limits() -> None:
 
     huge = parse_log_text("ERROR boom\n" * (MAX_INPUT_BYTES // 10))
     assert huge["truncated"] is True and huge["signatures"][0]["count"] > 1
+
+
+def _warnings(text: str) -> List[Tuple[int, str]]:
+    return [(w["count"], w["message"]) for w in parse_log_text(text)["warnings"]]
+
+
+def test_warning_messages_reach_the_summary() -> None:
+    """Severity depends on whether a fallback worked, and only warnings say so (cases 05, 14, 15, 16)."""
+    assert _warnings(_log("05-cart-render-typeerror")) == [(1, "falling back to empty cart view")]
+    assert _warnings(_log("14-pricing-typeerror-jsonl")) == [(1, "serving cached price")]
+    assert _warnings(_log("15-shipping-rates-fallback")) == [(2, "using standard flat rates; delivery options still offered")]
+    assert _warnings(_log("16-search-fallback-fails")) == [(1, "falling back to replica index")]
+    assert _warnings(_log("01-checkout-keyerror")) == [] and _warnings("") == []
+
+
+def _errors(text: str) -> List[Tuple[int, str]]:
+    return [(s["count"], s["message"]) for s in parse_log_text(text)["signatures"]]
+
+
+GO_PANIC = (
+    "panic: assignment to entry in nil map [recovered]\n"
+    "\tpanic: assignment to entry in nil map\n"
+    "\n"
+    "goroutine 7 [running]:\n"
+    "example.com/svc/cache.Set[...](0x0)\n"
+    "\t/build/cache.go:12 +0x1d\n"
+    "main.run()\n"
+    "\t/build/main.go:30 +0x44\n"
+    "created by main.main in goroutine 1\n"
+    "\t/build/main.go:18 +0x25\n"
+    "\n"
+    "goroutine 8 [select]:\n"
+    "main.poll()\n"
+    "\t/build/main.go:51 +0x9\n"
+    "exit status 2\n"
+)
+
+
+def test_errors_after_a_go_panic_are_kept() -> None:
+    """A Go stack trace must not swallow the log lines behind it: they show the impact (crash loop)."""
+    messages = [m for _, m in _errors(_log("07-payment-go-panic"))]
+    assert any("CrashLoopBackOff, charges are not being processed" in m for m in messages)
+
+    after = "2026-01-01T10:00:00Z ERROR disk full\n2026-01-01T10:00:01Z WARN retrying later\n"
+    out = parse_log_text(GO_PANIC + after)
+    assert _errors(GO_PANIC + after) == [(1, "assignment to entry in nil map [recovered]"), (1, "disk full")]
+    assert (out["error_count"], out["warning_count"]) == (2, 1)
+    assert out["signatures"][0]["top_frames"] == ["main.run", "main.poll"]
+
+
+def test_go_panic_edge_cases() -> None:
+    # The trace alone is one error, whatever its length; two panics are two errors.
+    assert _errors(GO_PANIC) == [(1, "assignment to entry in nil map [recovered]")]
+    assert _errors("panic: first\n\ngoroutine 1 [running]:\nmain.a()\n\t/a.go:1 +0x1\npanic: second\n") == [(1, "first"), (1, "second")]
+    # No trace at all, and a trace cut off by a log line.
+    assert _errors("panic: boom\nERROR disk full") == [(1, "boom"), (1, "disk full")]
+    assert _errors("panic: boom\ngoroutine 1 [running]:\nERROR disk full\nmain.a()\n\t/a.go:1 +0x1") == [(1, "boom"), (1, "disk full")]
+
+
+def test_warnings_are_grouped_redacted_and_capped() -> None:
+    text = (
+        "2026-01-01 10:00:00 WARN  [db] retry 1 of 5\n"
+        "2026-01-01 10:00:05 WARN  [db] retry 2 of 5\n"
+        '{"time":"2026-01-01T10:00:09Z","level":"warn","msg":"login retry password=hunter2 for jane.doe@example.com"}\n'
+    )
+    out = parse_log_text(text)
+    assert out["warnings"][0] == {
+        "message": "retry <n> of <n>",
+        "count": 2,
+        "first_seen": "2026-01-01T10:00:00+00:00",
+        "last_seen": "2026-01-01T10:00:05+00:00",
+    }
+    assert "hunter2" not in json.dumps(out) and "jane.doe" not in json.dumps(out)
+    # Warnings are context only: they never become bug signatures.
+    assert out["signatures"] == [] and out["primary_signature"] is None and out["error_count"] == 0
+
+    many = parse_log_text("\n".join(f"WARN kind-{chr(97 + i)} " + "x" * 600 for i in range(MAX_WARNINGS + 5)))
+    assert len(many["warnings"]) == MAX_WARNINGS and many["truncated"] is True
+    assert many["warning_count"] == MAX_WARNINGS + 5
+    jsonschema.validate(many, _tool_contract("log.parse").output_schema)
 
 
 @pytest.mark.asyncio
@@ -354,6 +452,7 @@ async def seed_bug_analyzer_run(db: AsyncSession, storage: FakeStorage, case_id:
 
 
 def bug_report_for(case_id: str, **overrides: Any) -> Dict[str, Any]:
+    """A stored bug report (severity already decided)."""
     exp = CASES[case_id]["expected"]
     report: Dict[str, Any] = {
         "title": f"Analysis of {case_id}",
@@ -371,6 +470,13 @@ def bug_report_for(case_id: str, **overrides: Any) -> Dict[str, Any]:
     return report
 
 
+def model_report_for(case_id: str, **overrides: Any) -> Dict[str, Any]:
+    """What the model returns: the facts behind the severity, never a severity."""
+    report = bug_report_for(case_id)
+    del report["severity"]
+    return {**report, **{f: REFERENCE[case_id][f] for f in FACTS}, **overrides}
+
+
 @pytest.mark.asyncio
 async def test_bug_analyzer_agent_end_to_end(pg_session: AsyncSession) -> None:
     storage = FakeStorage()
@@ -380,7 +486,7 @@ async def test_bug_analyzer_agent_end_to_end(pg_session: AsyncSession) -> None:
     client = _scripted_gateway(
         [
             {"tool_calls": [{"tool": "log.parse", "version": "1.0.0", "input_data": {"artifact_id": str(art.id)}}]},
-            bug_report_for(case_id, title="Expired tokens accepted on admin routes"),
+            model_report_for(case_id, title="Expired tokens accepted on admin routes"),
         ],
         seen,
     )
@@ -390,6 +496,7 @@ async def test_bug_analyzer_agent_end_to_end(pg_session: AsyncSession) -> None:
         client,
         model_resolver=resolver,
         tool_implementations={LOG_PARSE_IMPLEMENTATION: make_log_parse(_session_factory(pg_session))},
+        output_transform=run_output_transform,
     )
     with patch("qa_agentos.modules.bugs.tools.get_storage_client", return_value=storage):
         result = await executor.execute_run(run)
@@ -406,17 +513,18 @@ async def test_bug_analyzer_agent_end_to_end(pg_session: AsyncSession) -> None:
     assert len(seen) == 2
     assert all("SuperSecretPw1" not in body and "eyJhbGciOiJIUzI1NiJ9" not in body for body in seen)
     assert CASES[case_id]["expected"]["primary_signature"] in seen[1]
-    prompt = (REPO / "prompts" / "bug-analyzer" / "1.0.0.md").read_text(encoding="utf-8").splitlines()[0]
+    prompt = (REPO / "prompts" / "bug-analyzer" / "2.1.1.md").read_text(encoding="utf-8").splitlines()[0]
     assert prompt in seen[0]
 
 
 @pytest.mark.asyncio
-async def test_bug_analyzer_rejects_invalid_severity(pg_session: AsyncSession) -> None:
-    """The agent's output schema is enforced: an unknown severity is repaired or fails, never stored."""
+@pytest.mark.parametrize("override", [{"user_outcome": "catastrophic"}, {"severity": "low"}])
+async def test_bug_analyzer_rejects_invalid_facts(pg_session: AsyncSession, override: Dict[str, str]) -> None:
+    """The output schema is enforced: an unknown fact value, or a severity from the model, is never stored."""
     storage = FakeStorage()
     case_id = "11-deprecation-warnings"
     run, art = await seed_bug_analyzer_run(pg_session, storage, case_id)
-    bad = bug_report_for(case_id, severity="catastrophic")
+    bad = model_report_for(case_id, **override)
     client = _scripted_gateway(
         [{"tool_calls": [{"tool": "log.parse", "version": "1.0.0", "input_data": {"artifact_id": str(art.id)}}]}, bad],
         [],
@@ -427,6 +535,7 @@ async def test_bug_analyzer_rejects_invalid_severity(pg_session: AsyncSession) -
         client,
         model_resolver=resolver,
         tool_implementations={LOG_PARSE_IMPLEMENTATION: make_log_parse(_session_factory(pg_session))},
+        output_transform=run_output_transform,
     )
     with patch("qa_agentos.modules.bugs.tools.get_storage_client", return_value=storage):
         result = await executor.execute_run(run)
@@ -435,9 +544,9 @@ async def test_bug_analyzer_rejects_invalid_severity(pg_session: AsyncSession) -
 
 
 def test_dataset_is_well_formed() -> None:
-    assert DATASET["parser_version"] == "1.0.0"
+    assert DATASET["parser_version"] == PARSER_VERSION
     severities = [c["expected"]["severity"] for c in DATASET["cases"]]
     assert len(severities) >= 10 and {"critical", "high", "medium", "low"} <= set(severities)
     for dup in DATASET["duplicates"]:
         assert dup["case"] in CASES and dup["of"] in CASES
-    assert pathlib.Path(DATASET_DIR / "logs").is_dir()
+    assert all((DATASET_DIR / c["log"]).is_file() for c in DATASET["cases"])

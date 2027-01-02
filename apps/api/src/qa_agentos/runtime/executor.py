@@ -60,6 +60,10 @@ logger = get_logger(__name__)
 #: raises and reports each step's outcome in the returned dict instead.
 OutputSink = Callable[[AsyncSession, Run, Dict[str, Any]], Awaitable[Optional[Dict[str, Any]]]]
 
+#: Adds derived fields to a validated output before it is saved. Called with the names in the agent
+#: version's ``parameters.output_transforms``. It must not commit; if it raises, the run fails.
+OutputTransform = Callable[[AsyncSession, Run, Dict[str, Any], Sequence[str]], Awaitable[Dict[str, Any]]]
+
 DEFAULT_MAX_STEPS = 10
 DEFAULT_MAX_REPAIRS = 2
 
@@ -106,6 +110,7 @@ class RunExecutor:
         assigned_attempt: int = 1,
         tracer: Optional[Tracer] = None,
         output_sink: Optional[OutputSink] = None,
+        output_transform: Optional[OutputTransform] = None,
         tool_implementations: Optional[Dict[str, ToolCallable]] = None,
     ) -> None:
         self.session = session
@@ -115,6 +120,7 @@ class RunExecutor:
         self.assigned_attempt = assigned_attempt
         self.tracer = tracer or get_tracer()
         self.output_sink = output_sink
+        self.output_transform = output_transform
         #: Extra/overriding tool implementations (e.g. storage-aware ones injected by the worker).
         self.tool_implementations = tool_implementations
 
@@ -553,6 +559,22 @@ class RunExecutor:
         try:
             if status == "succeeded":
                 final_out = final_state.get("final_output")
+                transforms = list((agent_version.parameters or {}).get("output_transforms") or [])
+                if transforms and final_out is not None:
+                    try:
+                        if self.output_transform is None:
+                            raise RuntimeError("No output transform is configured in this process")
+                        final_out = await self.output_transform(self.session, run, final_out, transforms)
+                    except Exception as exc:
+                        logger.error("Output transform failed", run_id=str(run.id), error=type(exc).__name__)
+                        await self._rollback(run)
+                        await self._reconcile_totals(run)
+                        return await self._fail(
+                            state_mgr,
+                            run,
+                            "OUTPUT_TRANSFORM_FAILED",
+                            f"The agent's output could not be completed ({', '.join(transforms)}): {type(exc).__name__}",
+                        )
                 run.output_payload = final_out
                 success_payload: Dict[str, Any] = {"summary": final_out.get("summary") if final_out else ""}
                 if final_out and self.output_sink:

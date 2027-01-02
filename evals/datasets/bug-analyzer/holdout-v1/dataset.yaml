@@ -1,0 +1,102 @@
+# Held-out severity cases for the Bug Analyzer (docs/m3/EVALS.md). Use them to check a prompt, never to
+# write one: do not tune wording against these cases. Once they have shaped a change, they are used up;
+# replace them. Not part of AC1 (dataset v2).
+dataset: bug-analyzer
+version: holdout-v1
+parser_version: 1.2.0
+provenance: Synthetic logs written for QA AgentOS; no customer data. Written after prompt 1.2.0 was final.
+labeling: Severity and category labeled by hand with the severity definitions in prompts/bug-analyzer/1.2.0.md.
+cases:
+- id: h1-login-secondary-region
+  log: logs/h1-login-secondary-region.log
+  note: Session store unreachable in the primary region; logins complete through the secondary region.
+  expected:
+    severity: medium
+    category: availability
+    primary_signature: sig_3865f73d46fa6e7f
+    signatures:
+    - sig_3865f73d46fa6e7f
+    - sig_2a2eb734d9d8d579
+    error_count: 4
+- id: h2-product-reviews-hidden
+  log: logs/h2-product-reviews-hidden.log
+  note: Reviews widget crashes on a product page; the page is served without reviews.
+  expected:
+    severity: medium
+    category: functional
+    primary_signature: sig_619b9ed2d0230692
+    signatures:
+    - sig_619b9ed2d0230692
+    - sig_6fdbd0a3ba853dc1
+    error_count: 2
+- id: h3-exchange-rates-stale
+  log: logs/h3-exchange-rates-stale.log
+  note: Exchange-rate provider unreachable; prices are converted with the previous day's rates.
+  expected:
+    severity: medium
+    category: integration
+    primary_signature: sig_c549428c5e776180
+    signatures:
+    - sig_c549428c5e776180
+    error_count: 2
+- id: h4-invoice-plain-text
+  log: logs/h4-invoice-plain-text.log
+  note: PDF invoice rendering fails; customers get a plain-text invoice.
+  expected:
+    severity: medium
+    category: functional
+    primary_signature: sig_aa6842fdaf740fe6
+    signatures:
+    - sig_aa6842fdaf740fe6
+    - sig_6780f77f08f526ea
+    error_count: 2
+- id: h5-upload-both-stores-fail
+  log: logs/h5-upload-both-stores-fail.log
+  note: Uploads fail on the main object store and on the backup store (HTTP 500).
+  expected:
+    severity: high
+    category: availability
+    primary_signature: sig_a03571b7dc803ab5
+    signatures:
+    - sig_a03571b7dc803ab5
+    - sig_2fe6f95f4f6b8527
+    - sig_88f30a3c75b4e6b5
+    - sig_98bdb6e19937b35c
+    error_count: 4
+- id: h6-booking-unrelated-warning
+  log: logs/h6-booking-unrelated-warning.log
+  note: Bookings fail with an unhandled exception (HTTP 500); the only warning is an unrelated deprecation.
+  expected:
+    severity: high
+    category: functional
+    primary_signature: sig_3854fd416ba3620c
+    signatures:
+    - sig_3854fd416ba3620c
+    - sig_e627356cea65d80f
+    - sig_a8f29520479897af
+    error_count: 3
+- id: h7-login-retry-fails
+  log: logs/h7-login-retry-fails.log
+  note: Login fails after the cache lookup and the database retry both fail (HTTP 503).
+  expected:
+    severity: high
+    category: availability
+    primary_signature: sig_25c023732ee0b47b
+    signatures:
+    - sig_25c023732ee0b47b
+    - sig_47200c083ed7a4a3
+    - sig_3afb55bed8f1e8b0
+    error_count: 3
+- id: h8-permission-check-skipped
+  log: logs/h8-permission-check-skipped.log
+  note: Permission service unreachable; the fallback lets requests through without a permission check.
+  expected:
+    severity: critical
+    category: security
+    primary_signature: sig_cf903f17da1eda9c
+    signatures:
+    - sig_cf903f17da1eda9c
+    - sig_6f6969787295f7b9
+    error_count: 2
+duplicates: []
+distinct: []

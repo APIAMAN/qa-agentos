@@ -1,0 +1,166 @@
+{
+  "_note": "Hand-written reference outputs for harness self-tests. NOT model outputs; never report them as an evaluation of a model.",
+  "dataset": "bug-analyzer/holdout-v1",
+  "outputs": {
+    "h1-login-secondary-region": {
+      "title": "Session lookup fails in the primary region; logins served by the secondary region",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "reduced",
+      "severity": "medium",
+      "category": "availability",
+      "summary": "Session store unreachable in the primary region; logins complete through the secondary region.",
+      "root_cause": "primary region did not respond",
+      "primary_signature": "sig_3865f73d46fa6e7f",
+      "evidence": [
+        {
+          "signature": "sig_3865f73d46fa6e7f",
+          "detail": "primary region did not respond"
+        }
+      ],
+      "repro_steps": [],
+      "affected_component": "com.acme.auth",
+      "confidence": 0.9
+    },
+    "h2-product-reviews-hidden": {
+      "title": "Reviews widget crashes reading 'rating' of null in ReviewList",
+      "urgent_harm": "none",
+      "user_flow": "non_core",
+      "user_outcome": "reduced",
+      "severity": "medium",
+      "category": "functional",
+      "summary": "Reviews widget crashes on a product page; the page is served without reviews.",
+      "root_cause": "Cannot read properties of null (reading 'rating')",
+      "primary_signature": "sig_619b9ed2d0230692",
+      "evidence": [
+        {
+          "signature": "sig_619b9ed2d0230692",
+          "detail": "Cannot read properties of null (reading 'rating')"
+        }
+      ],
+      "repro_steps": [],
+      "affected_component": "web/components/ReviewList.js",
+      "confidence": 0.9
+    },
+    "h3-exchange-rates-stale": {
+      "title": "Exchange-rate refresh fails with ConnectionError; previous rates used",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "reduced",
+      "severity": "medium",
+      "category": "integration",
+      "summary": "Exchange-rate provider unreachable; prices are converted with the previous day's rates.",
+      "root_cause": "rates provider unreachable",
+      "primary_signature": "sig_c549428c5e776180",
+      "evidence": [
+        {
+          "signature": "sig_c549428c5e776180",
+          "detail": "rates provider unreachable"
+        }
+      ],
+      "repro_steps": [],
+      "affected_component": "currency",
+      "confidence": 0.9
+    },
+    "h4-invoice-plain-text": {
+      "title": "Invoice PDF rendering fails with ValueError in layout",
+      "urgent_harm": "none",
+      "user_flow": "non_core",
+      "user_outcome": "reduced",
+      "severity": "medium",
+      "category": "functional",
+      "summary": "PDF invoice rendering fails; customers get a plain-text invoice.",
+      "root_cause": "table is wider than the page",
+      "primary_signature": "sig_aa6842fdaf740fe6",
+      "evidence": [
+        {
+          "signature": "sig_aa6842fdaf740fe6",
+          "detail": "table is wider than the page"
+        }
+      ],
+      "repro_steps": [],
+      "affected_component": "billing/pdf.py",
+      "confidence": 0.9
+    },
+    "h5-upload-both-stores-fail": {
+      "title": "File uploads return 500: main and backup object stores both fail",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "failed",
+      "severity": "high",
+      "category": "availability",
+      "summary": "Uploads fail on the main object store and on the backup store (HTTP 500).",
+      "root_cause": "connection reset by peer",
+      "primary_signature": "sig_a03571b7dc803ab5",
+      "evidence": [
+        {
+          "signature": "sig_a03571b7dc803ab5",
+          "detail": "connection reset by peer"
+        }
+      ],
+      "repro_steps": [],
+      "affected_component": "files/storage.py",
+      "confidence": 0.9
+    },
+    "h6-booking-unrelated-warning": {
+      "title": "Booking creation fails with IllegalStateException in SeatMap.reserve",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "failed",
+      "severity": "high",
+      "category": "functional",
+      "summary": "Bookings fail with an unhandled exception (HTTP 500); the only warning is an unrelated deprecation.",
+      "root_cause": "seat map is not loaded",
+      "primary_signature": "sig_3854fd416ba3620c",
+      "evidence": [
+        {
+          "signature": "sig_3854fd416ba3620c",
+          "detail": "seat map is not loaded"
+        }
+      ],
+      "repro_steps": [],
+      "affected_component": "com.acme.booking",
+      "confidence": 0.9
+    },
+    "h7-login-retry-fails": {
+      "title": "Login returns 503: token cache and database lookup both fail",
+      "urgent_harm": "none",
+      "user_flow": "core",
+      "user_outcome": "failed",
+      "severity": "high",
+      "category": "availability",
+      "summary": "Login fails after the cache lookup and the database retry both fail (HTTP 503).",
+      "root_cause": "cache did not respond",
+      "primary_signature": "sig_25c023732ee0b47b",
+      "evidence": [
+        {
+          "signature": "sig_25c023732ee0b47b",
+          "detail": "cache did not respond"
+        }
+      ],
+      "repro_steps": [],
+      "affected_component": "auth",
+      "confidence": 0.9
+    },
+    "h8-permission-check-skipped": {
+      "title": "Requests allowed without a permission check when the policy service is unreachable",
+      "urgent_harm": "security_exposed",
+      "user_flow": "core",
+      "user_outcome": "worked",
+      "severity": "critical",
+      "category": "security",
+      "summary": "Permission service unreachable; the fallback lets requests through without a permission check.",
+      "root_cause": "policy service unreachable",
+      "primary_signature": "sig_cf903f17da1eda9c",
+      "evidence": [
+        {
+          "signature": "sig_cf903f17da1eda9c",
+          "detail": "policy service unreachable"
+        }
+      ],
+      "repro_steps": [],
+      "affected_component": "gateway/policy.py",
+      "confidence": 0.9
+    }
+  }
+}

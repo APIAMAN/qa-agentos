@@ -49,8 +49,8 @@ tools:
     version: 1.0.0
     description: >
       Deterministically parses a log bundle (uploaded artifact or short inline text) into a
-      sanitized summary: error signatures with counts, exception types, top stack frames and the
-      time window. Secrets, tokens and emails are redacted before anything is returned.
+      sanitized summary: error signatures with counts, exception types, top stack frames, warning
+      messages with counts and the time window. Secrets, tokens and emails are redacted before anything is returned.
     kind: builtin
     implementation: qa_agentos.tools.builtin.logparse:log_parse
     permissions:
@@ -127,6 +127,18 @@ tools:
               last_seen: {type: ["string", "null"]}
               top_frames: {type: array, maxItems: 5, items: {type: string, maxLength: 500}}
               samples: {type: array, maxItems: 3, items: {type: string, maxLength: 500}}
+            additionalProperties: false
+        warnings:  # parser >= 1.1.0; optional so outputs of earlier parsers stay valid
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            required: [message, count, first_seen, last_seen]
+            properties:
+              message: {type: string, maxLength: 500}
+              count: {type: integer, minimum: 1}
+              first_seen: {type: ["string", "null"]}
+              last_seen: {type: ["string", "null"]}
             additionalProperties: false
         redactions: {type: integer, minimum: 0}
         truncated: {type: boolean}

@@ -63,10 +63,10 @@ def test_gemini_request_uses_nullable_for_all_four_fields() -> None:
 
 def test_non_nullable_fields_unchanged() -> None:
     props = _sent_schema("gemini")["properties"]
-    for name in ("title", "severity", "category", "summary", "repro_steps", "confidence"):
+    for name in ("title", "urgent_harm", "user_flow", "user_outcome", "category", "summary", "repro_steps", "confidence"):
         assert props[name] == BUG_SCHEMA["properties"][name], name
         assert "nullable" not in props[name]
-    assert props["evidence"]["items"]["properties"]["detail"] == {"type": "string", "maxLength": 1000}
+    assert props["evidence"]["items"]["properties"]["detail"] == {"type": "string", "maxLength": 500}
 
 
 @pytest.mark.parametrize("provider", ["nvidia_nim", "mock", "openai"])

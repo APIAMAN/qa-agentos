@@ -5,14 +5,18 @@ description: >
   evidence-backed bug report: severity, category, summary, likely root cause, evidence and the
   primary error signature used for duplicate detection.
 kind: generic_react
-version: 1.0.0
+version: 2.1.1
 status: active
-prompt_file: prompts/bug-analyzer/1.0.0.md
+prompt_file: prompts/bug-analyzer/2.1.1.md
 
 parameters:
   temperature: 0.0
   max_repairs: 2
   max_steps: 4
+  max_output_tokens: 2048
+  # Adds `severity` to the validated output from the reported facts (modules/bugs/severity.py).
+  output_transforms:
+    - bug_severity
   # Post-run processing of a succeeded run's output (see modules/runs/output.py).
   output_sinks:
     - bug_store
@@ -55,13 +59,16 @@ input_schema:
       description: Environment the logs come from (e.g. staging, production).
   additionalProperties: false
 
+# What the model must return. The stored output also has `severity`, added by `bug_severity`.
 output_schema:
   $schema: "https://json-schema.org/draft/2020-12/schema"
   title: BugAnalyzerOutput
   type: object
   required:
     - title
-    - severity
+    - urgent_harm
+    - user_flow
+    - user_outcome
     - category
     - summary
     - root_cause
@@ -73,25 +80,31 @@ output_schema:
       type: string
       minLength: 5
       maxLength: 200
-    severity:
+    urgent_harm:
       type: string
-      enum: [critical, high, medium, low]
+      enum: [none, core_service_down, data_lost_or_corrupted, security_exposed, payments_not_processed]
+    user_flow:
+      type: string
+      enum: [core, non_core]
+    user_outcome:
+      type: string
+      enum: [worked, reduced, slow, failed]
     category:
       type: string
       enum: [crash, data_integrity, performance, availability, security, functional, configuration, integration, other]
     summary:
       type: string
       minLength: 10
-      maxLength: 2000
+      maxLength: 1000
     root_cause:
       type: ["string", "null"]
-      maxLength: 2000
+      maxLength: 1000
     primary_signature:
       type: ["string", "null"]
       pattern: "^sig_[0-9a-f]{16}$"
     evidence:
       type: array
-      maxItems: 10
+      maxItems: 5
       items:
         type: object
         required: [signature, detail]
@@ -101,14 +114,14 @@ output_schema:
             pattern: "^sig_[0-9a-f]{16}$"
           detail:
             type: string
-            maxLength: 1000
+            maxLength: 500
         additionalProperties: false
     repro_steps:
       type: array
-      maxItems: 15
+      maxItems: 10
       items:
         type: string
-        maxLength: 500
+        maxLength: 300
     affected_component:
       type: ["string", "null"]
       maxLength: 200

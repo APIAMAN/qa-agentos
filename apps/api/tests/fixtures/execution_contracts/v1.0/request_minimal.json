@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0",
+  "execution_id": "00000000-0000-4000-8000-000000000001",
+  "run_id": "00000000-0000-4000-8000-000000000002",
+  "attempt": 1,
+  "engine": "http",
+  "target_id": "00000000-0000-4000-8000-000000000003",
+  "plan": {
+    "format_version": "1.0",
+    "case_ids": [
+      "health"
+    ],
+    "body": {}
+  },
+  "target_policy": {
+    "schema_version": "1.0",
+    "allowed_origins": [
+      "https://shop.example.com"
+    ]
+  }
+}

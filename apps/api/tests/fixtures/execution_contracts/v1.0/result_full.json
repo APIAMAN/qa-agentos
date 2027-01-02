@@ -1,0 +1,80 @@
+{
+  "schema_version": "1.0",
+  "execution_id": "00000000-0000-4000-8000-000000000001",
+  "attempt": 2,
+  "engine": "browser",
+  "status": "completed",
+  "started_at": "2026-12-27T10:00:00Z",
+  "finished_at": "2026-12-27T10:00:09Z",
+  "cases": [
+    {
+      "case_id": "login",
+      "status": "passed",
+      "duration_ms": 1200,
+      "assertions": [
+        {
+          "assertion_id": "heading-visible",
+          "passed": true,
+          "message": ""
+        }
+      ],
+      "failure": null,
+      "retries": 1,
+      "repairs": 0
+    },
+    {
+      "case_id": "checkout",
+      "status": "passed_with_repair",
+      "duration_ms": 1200,
+      "assertions": [
+        {
+          "assertion_id": "order-placed",
+          "passed": true,
+          "message": ""
+        }
+      ],
+      "failure": null,
+      "retries": 0,
+      "repairs": 1
+    },
+    {
+      "case_id": "discount",
+      "status": "failed",
+      "duration_ms": 1200,
+      "assertions": [
+        {
+          "assertion_id": "total",
+          "passed": false,
+          "message": "Expected 90, got 100"
+        }
+      ],
+      "failure": {
+        "category": "assertion",
+        "message": "The total is wrong"
+      },
+      "retries": 0,
+      "repairs": 0
+    }
+  ],
+  "artifacts": [
+    {
+      "name": "trace.zip",
+      "artifact_type": "trace",
+      "content_type": "application/zip",
+      "size_bytes": 2048,
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "sensitive": true,
+      "case_id": "discount"
+    },
+    {
+      "name": "shot.png",
+      "artifact_type": "screenshot",
+      "content_type": "image/png",
+      "size_bytes": 1024,
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "sensitive": false,
+      "case_id": null
+    }
+  ],
+  "error": null
+}

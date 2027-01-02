@@ -1,0 +1,10 @@
+{
+  "schema_version": "1.0",
+  "execution_id": "00000000-0000-4000-8000-000000000001",
+  "attempt": 2,
+  "sequence": 3,
+  "occurred_at": "2026-12-27T10:00:05Z",
+  "type": "case_finished",
+  "case_id": "login",
+  "case_status": "passed"
+}

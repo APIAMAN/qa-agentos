@@ -31,6 +31,8 @@ class ApprovalsService:
     ) -> Approval:
         """Create a pending approval request and pause the run."""
         stmt = select(Run).where(Run.id == run_id, Run.project_id == project_id)
+        if db.bind and db.bind.dialect.name == "postgresql":
+            stmt = stmt.with_for_update()  # the run cannot end between this check and the insert
         res = await db.execute(stmt)
         run = res.scalar_one_or_none()
         if not run:
@@ -195,9 +197,16 @@ class ApprovalsService:
             .where(Approval.id == approval_id, Run.project_id == project_id)
         )
         if db.bind and db.bind.dialect.name == "postgresql":
-            # Serialize concurrent decisions on the same approval: the second one sees the
-            # first decision and is rejected with 409 instead of contradicting it.
-            stmt = stmt.with_for_update(of=Approval)
+            # Always lock the run before its approvals: ending a run locks it and then closes its
+            # pending approvals, so the opposite order could deadlock. The lock also serializes
+            # decisions: the second one sees the first and is rejected with 409.
+            await db.execute(
+                select(Run.id)
+                .join(Approval, Approval.run_id == Run.id)
+                .where(Approval.id == approval_id, Run.project_id == project_id)
+                .with_for_update(of=Run)
+            )
+            stmt = stmt.with_for_update(of=Approval).execution_options(populate_existing=True)
         res = await db.execute(stmt)
         row = res.first()
         if not row:
@@ -205,12 +214,12 @@ class ApprovalsService:
 
         approval, run = row
 
-        if approval.status != "pending":
+        if approval.status not in ("pending", "cancelled"):
             raise ConflictError(
                 message=f"Approval {approval_id} already has terminal status '{approval.status}' and cannot be modified"
             )
 
-        if run.status in ("succeeded", "failed", "cancelled"):
+        if approval.status == "cancelled" or run.status in ("succeeded", "failed", "cancelled"):
             raise ConflictError(
                 message=f"Cannot decide approval for terminal run {run.id} (status: {run.status})"
             )

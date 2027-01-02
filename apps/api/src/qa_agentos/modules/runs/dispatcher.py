@@ -15,6 +15,7 @@ from qa_agentos.core.config import settings as global_settings
 from qa_agentos.core.database import AsyncSessionLocal
 from qa_agentos.core.errors import APIError
 from qa_agentos.models.domain import Run
+from qa_agentos.modules.runs.pools import pool_for_run
 from qa_agentos.runtime.events import (
     TERMINAL_STATUSES,
     RunStateManager,
@@ -24,7 +25,7 @@ from qa_agentos.runtime.events import (
 from qa_agentos.runtime.executor import OutputSink, RunExecutor
 from qa_agentos.runtime.gateway.client import LiteLLMClient
 from qa_agentos.runtime.gateway.resolution import ModelResolver, ProviderPolicy
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from structlog import get_logger
 
@@ -80,6 +81,8 @@ class InlineDispatcher(RunDispatcher):
         from langgraph.checkpoint.memory import MemorySaver
         self.checkpointer = checkpointer or MemorySaver()
         self._in_flight_tasks: Dict[uuid.UUID, asyncio.Task[Any]] = {}
+        #: Runs dispatched again while their task was still finishing (e.g. a quick approval).
+        self._redispatch: Set[uuid.UUID] = set()
 
     @classmethod
     def from_settings(cls, s: Optional[Settings] = None) -> "InlineDispatcher":
@@ -108,10 +111,13 @@ class InlineDispatcher(RunDispatcher):
     def dispatch(self, run_id: uuid.UUID) -> None:
         """Schedule asynchronous execution of a persisted run."""
         if self.is_in_flight(run_id):
-            logger.warning("Run already in flight, skipping duplicate dispatch", run_id=str(run_id))
+            # The task may be pausing for the approval that triggered this dispatch: run it again
+            # when it ends. A real duplicate is harmless, because the run is terminal by then.
+            logger.info("Run already in flight; it will be checked again when it ends", run_id=str(run_id))
+            self._redispatch.add(run_id)
             return
 
-        task = asyncio.create_task(self._execute_run_worker(run_id), name=f"run-worker-{run_id}")
+        task = asyncio.create_task(self._execute_until_settled(run_id), name=f"run-worker-{run_id}")
         self._in_flight_tasks[run_id] = task
         task.add_done_callback(lambda _: self._in_flight_tasks.pop(run_id, None))
 
@@ -120,6 +126,13 @@ class InlineDispatcher(RunDispatcher):
         task = self._in_flight_tasks.get(run_id)
         if task and not task.done():
             task.cancel()
+
+    async def _execute_until_settled(self, run_id: uuid.UUID) -> None:
+        while True:
+            self._redispatch.discard(run_id)
+            await self._execute_run_worker(run_id)
+            if run_id not in self._redispatch:
+                return
 
     async def _execute_run_worker(self, run_id: uuid.UUID) -> None:
         """Worker task executing RunExecutor with full exception handling."""
@@ -188,6 +201,7 @@ class InlineDispatcher(RunDispatcher):
 
     async def shutdown(self, timeout: float = 5.0) -> None:
         """Gracefully cancel and await all in-flight execution tasks."""
+        self._redispatch.clear()
         tasks = [t for t in self._in_flight_tasks.values() if not t.done()]
         for t in tasks:
             t.cancel()
@@ -228,20 +242,30 @@ class HatchetDispatcher(RunDispatcher):
         return cls(hatchet_client=hatchet_client, session_factory=AsyncSessionLocal)
 
     async def enqueue(self, run_id: uuid.UUID) -> Optional[str]:
-        """Enqueue run to Hatchet task queue and persist hatchet_run_id."""
+        """Enqueue run to the Hatchet task of its pool and persist hatchet_run_id.
+
+        New, resumed and recovered runs all pass through here, so they reach the same pool.
+        """
         logger.info("Attempting Hatchet task enqueue", run_id=str(run_id))
         try:
-            # Dynamically reference agent_run task from worker module
-            from qa_agentos.workers.main import AgentRunInput, agent_run_task
+            # Imported here: the worker module imports this package
+            from qa_agentos.workers.main import RUN_TASKS, AgentRunInput
 
-            task_ref = await agent_run_task.aio_run_no_wait(AgentRunInput(run_id=str(run_id)))
+            async with self.session_factory() as session:
+                resolved_agent = (
+                    await session.execute(select(Run.resolved_agent).where(Run.id == run_id))
+                ).scalar_one_or_none()
+            pool = pool_for_run(resolved_agent)
+            task_ref = await RUN_TASKS[pool].aio_run_no_wait(AgentRunInput(run_id=str(run_id)))
             hatchet_run_id = getattr(getattr(task_ref, "workflow_run_ref", None), "workflow_run_id", None)
             if not hatchet_run_id and hasattr(task_ref, "workflow_run_id"):
                 hatchet_run_id = task_ref.workflow_run_id
             elif not hatchet_run_id:
                 hatchet_run_id = str(uuid.uuid4())
 
-            logger.info("Successfully enqueued to Hatchet", run_id=str(run_id), hatchet_run_id=hatchet_run_id)
+            logger.info(
+                "Successfully enqueued to Hatchet", run_id=str(run_id), pool=pool, hatchet_run_id=hatchet_run_id
+            )
 
             # Persist hatchet_run_id safely
             try:

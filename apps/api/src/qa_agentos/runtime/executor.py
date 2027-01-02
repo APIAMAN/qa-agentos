@@ -16,8 +16,9 @@ from __future__ import annotations
 
 import asyncio
 import uuid
+from contextlib import aclosing
 from dataclasses import dataclass
-from typing import Any, Awaitable, Callable, Dict, Optional, Sequence, cast
+from typing import Any, AsyncGenerator, Awaitable, Callable, Dict, Optional, Sequence, cast
 
 import jsonschema
 from langchain_core.runnables import RunnableConfig
@@ -50,6 +51,7 @@ from qa_agentos.runtime.graph.builder import build_generic_react_graph
 from qa_agentos.runtime.graph.checkpointer import fenced_checkpointer
 from qa_agentos.runtime.graph.state import AgentState
 from qa_agentos.runtime.tools.dispatcher import ToolCallable, ToolDispatcher
+from qa_agentos.runtime.tools.errors import ToolInterruptedError
 
 logger = get_logger(__name__)
 
@@ -236,6 +238,7 @@ class RunExecutor:
                 run.resolved_models = {"planner": resolved_model.snapshot()}
                 run.resolved_agent = {
                     "slug": agent_slug,
+                    "kind": (run.resolved_agent or {}).get("kind") or (agent_def.agent_type if agent_def else None),
                     "version": agent_version.version,
                     "prompt_hash": agent_version.prompt_hash,
                 }
@@ -464,39 +467,47 @@ class RunExecutor:
 
         try:
             if not graph_finished_before_crash:
-                async for state_snapshot in compiled_graph.astream(
-                    graph_input, config=runnable_config, stream_mode="values"
-                ):
-                    final_state = state_snapshot
-                    run.heartbeat_at = utc_now()
-                    await commit_and_publish(self.session)
-                    await self.session.refresh(run, ["status", "attempt"])
-                    if run.status in TERMINAL_STATUSES:
-                        return RunExecutionResult(
-                            run_id=run.id,
-                            status=run.status,
-                            tokens_input=final_state.get("tokens_input", 0),
-                            tokens_output=final_state.get("tokens_output", 0),
-                            model_calls_count=final_state.get("model_calls_count", 0),
-                            repair_count=final_state.get("repair_count", 0),
-                        )
-                    if run.status == "waiting_for_approval":
-                        logger.info("Run transitioned to waiting_for_approval; pausing execution", run_id=str(run.id))
-                        return RunExecutionResult(
-                            run_id=run.id,
-                            status="waiting_for_approval",
-                            interrupted=True,
-                            tokens_input=final_state.get("tokens_input", 0),
-                            tokens_output=final_state.get("tokens_output", 0),
-                            model_calls_count=final_state.get("model_calls_count", 0),
-                            repair_count=final_state.get("repair_count", 0),
-                        )
-                    if (run.attempt or 1) > self.assigned_attempt:
-                        return self._superseded(run)
+                # Closing the stream waits for pending checkpoint writes. Without it, an early return below
+                # could lose the last checkpoint, and the resumed run would repeat finished work.
+                stream = cast(
+                    "AsyncGenerator[Dict[str, Any], None]",
+                    compiled_graph.astream(graph_input, config=runnable_config, stream_mode="values"),
+                )
+                async with aclosing(stream):
+                    async for state_snapshot in stream:
+                        final_state = state_snapshot
+                        run.heartbeat_at = utc_now()
+                        await commit_and_publish(self.session)
+                        await self.session.refresh(run, ["status", "attempt"])
+                        if run.status in TERMINAL_STATUSES:
+                            return RunExecutionResult(
+                                run_id=run.id,
+                                status=run.status,
+                                tokens_input=final_state.get("tokens_input", 0),
+                                tokens_output=final_state.get("tokens_output", 0),
+                                model_calls_count=final_state.get("model_calls_count", 0),
+                                repair_count=final_state.get("repair_count", 0),
+                            )
+                        if run.status == "waiting_for_approval":
+                            logger.info("Run transitioned to waiting_for_approval; pausing execution", run_id=str(run.id))
+                            return RunExecutionResult(
+                                run_id=run.id,
+                                status="waiting_for_approval",
+                                interrupted=True,
+                                tokens_input=final_state.get("tokens_input", 0),
+                                tokens_output=final_state.get("tokens_output", 0),
+                                model_calls_count=final_state.get("model_calls_count", 0),
+                                repair_count=final_state.get("repair_count", 0),
+                            )
+                        if (run.attempt or 1) > self.assigned_attempt:
+                            return self._superseded(run)
         except RunSupersededError:
             # Raised by the checkpoint fence: a newer attempt claimed the run mid-superstep.
             await self._rollback(run)
             return self._superseded(run)
+        except ToolInterruptedError as exc:
+            await self._rollback(run)
+            return await self._fail(state_mgr, run, exc.code, exc.message)
         except GraphRecursionError:
             # Defence in depth: max_steps normally ends the graph first (see graph builder).
             await self._rollback(run)
@@ -515,10 +526,14 @@ class RunExecutor:
             except Exception:
                 pass
 
-        # 8. Check if graph was interrupted
+        # 8. Check if graph was interrupted. The graph itself says whether it stopped before END: the
+        # run status cannot, because an approval may already have set it back to 'running'.
+        paused = False
+        if self.checkpointer and not graph_finished_before_crash:
+            paused = bool((await compiled_graph.aget_state(runnable_config)).next)
         if interrupt_after:
             status = final_state.get("status")
-            if status == "running":
+            if paused or status == "running":
                 return RunExecutionResult(
                     run_id=run.id,
                     status="running",
@@ -530,7 +545,7 @@ class RunExecutor:
                 )
 
         # 9. Handle terminal or paused state
-        await self.session.refresh(run, ["status", "attempt"])
+        await self.session.refresh(run, ["status", "attempt", "resume_requested_at"])
         if run.status == "waiting_for_approval":
             return RunExecutionResult(
                 run_id=run.id,
@@ -552,6 +567,22 @@ class RunExecutor:
             )
         if (run.attempt or 1) > self.assigned_attempt:
             return self._superseded(run)
+        if paused:
+            # A paused graph has no result yet, whatever its state says: never finalize it.
+            if run.resume_requested_at is None:
+                return await self._fail(
+                    state_mgr, run, "PAUSED_WITHOUT_APPROVAL", "The agent paused, but no approval was requested."
+                )
+            logger.info("Approved before the pause completed; the resume delivery continues", run_id=str(run.id))
+            return RunExecutionResult(
+                run_id=run.id,
+                status="running",
+                interrupted=True,
+                tokens_input=final_state.get("tokens_input", 0),
+                tokens_output=final_state.get("tokens_output", 0),
+                model_calls_count=final_state.get("model_calls_count", 0),
+                repair_count=final_state.get("repair_count", 0),
+            )
 
         await self._reconcile_totals(run)
         status = final_state.get("status")

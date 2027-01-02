@@ -326,11 +326,24 @@ class Approval(Base):
     )
     action_type: Mapped[str] = mapped_column(String(100), nullable=False)
     prompt_text: Mapped[str] = mapped_column(Text, nullable=False)
-    status: Mapped[str] = mapped_column(String(50), default="pending", nullable=False)  # pending, approved, rejected
+    # pending, approved, rejected, cancelled (the run ended before a decision)
+    status: Mapped[str] = mapped_column(String(50), default="pending", nullable=False)
     decision_by: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)
     decision_note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
     decided_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    # SHA-256 of the exact content this approval covers. NULL for approvals created through the API.
+    payload_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+
+    __table_args__ = (
+        Index(
+            "uq_approvals_run_id_payload_hash",
+            "run_id",
+            "payload_hash",
+            unique=True,
+            postgresql_where=text("payload_hash IS NOT NULL"),
+        ),
+    )
 
 
 class Artifact(Base):

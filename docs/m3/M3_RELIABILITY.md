@@ -20,6 +20,9 @@ see [Known limitations](#known-limitations).
 | Approval resume is never dropped as a duplicate | Durable resume intent (`runs.resume_requested_at`), claimed exactly once |
 | Duplicate deliveries execute once | Row-locked claim protocol with a database fencing token |
 | Stale workers cannot corrupt state | `runs.attempt` fencing token checked under row lock for every step write and terminal transition |
+| A paused run is never reported as finished | The executor asks the graph whether it is paused instead of trusting the `status` in its state (§4) |
+| An ended run leaves no open work | The terminal transition closes pending approvals (`cancelled`) and running steps (`STEP_INTERRUPTED`) in the same transaction |
+| An interrupted side effect is not repeated blindly | Tool steps are committed as `running` before the tool starts; a non-idempotent one left `running` fails the run (`TOOL_INTERRUPTED`) |
 | History across attempts is preserved | `run_steps` unique per `(run_id, step_number, attempt)`; one `model_calls` row per real LLM call; `attempt.*` run events |
 | Clients never see a state the database does not have | Live events published only after commit; SSE subscribes before snapshotting |
 
@@ -35,6 +38,11 @@ queued ──claim──▶ preparing ──▶ running ──▶ succeeded | fa
 Allowed transitions are enforced in `runtime/events.py::ALLOWED_TRANSITIONS`. Terminal states
 (`succeeded`, `failed`, `cancelled`) are final. Every transition takes a `FOR UPDATE` row lock and,
 when `expected_attempt` is passed, refuses with `RunSupersededError` if a newer attempt owns the run.
+
+**Lock order: run first, then approval.** Requesting an approval, deciding it and ending the run all lock
+the run row first, so they cannot deadlock and an approval cannot be added to a run that is ending.
+When a run ends, its pending approvals become `cancelled` with a decision note and no decider; deciding
+one afterwards returns 409.
 
 Retry/resume claims are recorded as same-status run events whose payload is
 `{"event": "attempt.retry" | "attempt.resume", "attempt": N, "previous_attempt": …, "hatchet_attempt": …}`.
@@ -73,6 +81,12 @@ late enqueue acknowledgement cannot overwrite the owner recorded by a claim.
   LangGraph persists the superstep checkpoint**. Application history is therefore never behind
   the checkpoint; at worst a node re-runs once after a crash and its re-run is recorded as a new
   attempt row (true spend is still accounted).
+- **Pauses.** After the stream ends, the executor reads the graph state: if a node is still due, the
+  graph is paused (a dynamic `interrupt()` or a stop between steps) and the run is not finalized.
+  With a pending resume intent the run stays `running` for the delivery that carries it; a pause
+  without any approval fails with `PAUSED_WITHOUT_APPROVAL`, because nothing could ever resume it.
+  The stream is closed explicitly, so the last checkpoint is stored before the executor returns.
+  In inline mode, a dispatch that arrives while the run is still pausing is executed right after it.
 - Inline mode keeps the in-memory `MemorySaver` (single process); an inline run interrupted by
   shutdown is failed with `EXECUTION_INTERRUPTED`.
 - **Checkpoint fencing.** Attempts of one run can overlap: on a Hatchet task timeout the engine
@@ -89,7 +103,7 @@ late enqueue acknowledgement cannot overwrite the owner recorded by a claim.
 
 | Class | Examples | Worker behaviour |
 |---|---|---|
-| Permanent | `MODEL_GATEWAY_AUTH_FAILED`, `MODEL_REQUEST_REJECTED`, `MODEL_STRUCTURED_OUTPUT_UNSUPPORTED`, `NO_MODEL_FOR_CAPABILITY`, `ValueError`/`KeyError`/schema errors, recursion limit | Run → `failed` with the error code; `NonRetryableException` (no Hatchet retry) |
+| Permanent | `MODEL_GATEWAY_AUTH_FAILED`, `MODEL_REQUEST_REJECTED`, `MODEL_STRUCTURED_OUTPUT_UNSUPPORTED`, `NO_MODEL_FOR_CAPABILITY`, `ValueError`/`KeyError`/schema errors, recursion limit, `TOOL_INTERRUPTED`, `PAUSED_WITHOUT_APPROVAL` | Run → `failed` with the error code; `NonRetryableException` (no Hatchet retry) |
 | Retryable | `MODEL_GATEWAY_TIMEOUT`, `MODEL_GATEWAY_UNAVAILABLE`, `MODEL_RATE_LIMITED`, `MODEL_UPSTREAM_ERROR`, `MODEL_RESPONSE_INVALID`, DB/network errors | Run stays active (resumable); exception re-raised so Hatchet retries |
 | Retryable on last attempt | any of the above when `attempt_number >= HATCHET_TASK_RETRIES + 1` | Run → `failed` with `RETRIES_EXHAUSTED` (`error.last_error_code` keeps the cause) |
 | Abandoned | worker killed with no retry left, task timeout on the last attempt, lost cleanup | Reaper → `failed` with `EXECUTION_STALE` |
@@ -148,6 +162,7 @@ and fence refusals, once a metrics backend is chosen.
 - SSE (`GET /v1/runs/{id}/events`) releases its DB connection before streaming, subscribes to Redis
   first and only then reads the run snapshot, so a transition in between cannot be lost. Stream
   tickets are consumed atomically with `GETDEL`.
+- Tool calls publish `step.started` before the tool runs and `step.completed` or `step.failed` after it.
 - The run detail page keeps one stream open across non-terminal status changes.
 
 ## 9. Artifacts
@@ -165,11 +180,25 @@ row) but is recorded on the terminal event: `payload.artifact_status = "failed"`
 | `RUN_STALE_AFTER_SECONDS` | unset → `HATCHET_TASK_TIMEOUT_MINUTES*60 + 300` | Stale-run threshold (min 60 s) |
 | `WORKER_CHECKPOINTER_ENABLED` | `true` | PostgreSQL checkpoints in the Hatchet worker |
 | `HATCHET_TASK_RETRIES` | `2` | Total attempts = retries + 1 (drives `RETRIES_EXHAUSTED`) |
+| `WORKER_POOLS` | `agent,api,browser` | Kinds of runs a worker executes; an unknown or empty value stops the worker at start-up |
+
+**Worker pools.** `runs.resolved_agent.kind` (the agent's type when the run was created) selects the
+Hatchet task: `api_test` → `api_test_run`, `browser_test` → `browser_test_run`, everything else, including
+runs without a kind → `agent_run`. New, resumed, swept and replayed runs all use this rule
+(`modules/runs/pools.py`). By default one worker serves all pools and they share its slots. To separate
+them, start workers with different `WORKER_POOLS`; every pool needs a worker, and one must serve `agent`
+because only that one runs the outbox sweeper. Upgrade the workers before the API: an old worker does
+not know the new tasks.
 
 Migration `0003_m3_run_reliability` adds `runs.resume_requested_at`, `runs.hatchet_attempt`,
 `runs.heartbeat_at`, index `ix_runs_status_heartbeat_at`, and widens the `run_steps` unique key to
 `(run_id, step_number, attempt)`. All new columns are nullable (backward compatible). Downgrade
 fails if a run already has several attempts for one step; delete older attempt rows deliberately first.
+
+Migration `0007_approval_payload_hash` adds the nullable `approvals.payload_hash` and a partial unique
+index on `(run_id, payload_hash)`. Nothing writes the column yet. Apply it before starting the new code,
+which already reads the column. It does not change existing approvals: ones left pending on runs that
+ended earlier stay `pending`.
 
 ## 11. Test coverage
 
@@ -199,17 +228,33 @@ history, artifact failure recording, atomic artifact write, Redis outage, publis
 deterministic model snapshots, checkpoint fence (deterministic unit test with positive and negative
 control, plus an end-to-end overlap scenario).
 
+`apps/api/tests/test_run_engine_safety.py` (same setup): approval or rejection arriving before the pause
+completes, resume overtaking the pausing worker, pause without approval, checkpoint kept on a pause with
+slow storage, inline resume, concurrent decision and cancellation, lock order, worker killed inside an
+idempotent and a non-idempotent tool, tool start events, pool routing for new, resumed and recovered runs.
+
+Checked by hand on 2027-01-02 against a live Hatchet v0.111.0 engine, with one worker process per pool and
+a mock model: new runs of every kind, a resume after a quick and after a late approval, a swept run and a
+run whose worker was killed all ran in the right pool and succeeded. A cancelled run ended at once in the
+database, but its job kept running (see limitations).
+
 ## Known limitations
 
 - **Live Hatchet checks are manual.** They need the Hatchet stack and are not part of CI; how to run
   them is described in `HANDOFF.md`.
+- **Cancelling a run does not stop its Hatchet job in the Compose stacks.** The dispatcher cancels through
+  Hatchet's REST API, and both Compose files run only `hatchet-engine`, which does not serve it. The run is
+  `cancelled` immediately and the worker stops at its next step boundary, but a model or tool call in
+  progress runs to its end.
 - **The checkpoint fence is check-then-write.** The attempt is read immediately before each
   checkpoint write; a claim landing in the few milliseconds between the read and the write can still
   let one stale write through. Closing it completely requires the checkpoint write and a `runs` row
   lock in one transaction (a custom saver), which is not worth the risk to LangGraph semantics today.
 - **At-least-once at crash boundaries.** A node interrupted after its external call but before its
   step commit runs again on recovery and is recorded as a separate attempt row (the LLM cost is
-  counted twice because it was paid twice). Completed tool steps are never re-executed (cross-attempt
+  counted twice because it was paid twice). Interrupted tools run again only when they are declared
+  idempotent; otherwise the run fails with `TOOL_INTERRUPTED` and a person has to check the effect. Inline
+  mode never increases the attempt, so this check does not apply there. Completed tool steps are never re-executed (cross-attempt
   cache). Tools with external side effects must pass `ToolExecutionContext.idempotency_key` (stable
   across attempts: `qa-agentos:{run_id}:{step_number}`) to downstream APIs that accept idempotency
   keys. LLM providers generally do not, so repeated LLM spend at a crash boundary is unavoidable.

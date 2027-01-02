@@ -164,6 +164,7 @@ class RunsService:
         resolved_models_snapshot = {slot: m.snapshot() for slot, m in resolved_models.items()}
         resolved_agent_snapshot = {
             "slug": agent.slug,
+            "kind": agent.agent_type,
             "version": version.version,
             "prompt_hash": version.prompt_hash,
         }

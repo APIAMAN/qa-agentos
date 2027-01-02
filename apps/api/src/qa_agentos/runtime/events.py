@@ -17,11 +17,11 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Set
 
 from sqlalchemy import event as sa_event
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
-from qa_agentos.models.domain import Run, RunEvent
+from qa_agentos.models.domain import Approval, Run, RunEvent, RunStep
 
 TERMINAL_STATUSES: Set[str] = {"succeeded", "failed", "cancelled"}
 
@@ -177,8 +177,27 @@ class RunStateManager:
                 self.run.error = payload["error_details"]
 
         await self.session.flush()
+        if to_status in TERMINAL_STATUSES:
+            await self._close_open_work(to_status, now)
         self._queue_live_event(event, f"run.{to_status}", from_status, to_status, payload or {})
         return event
+
+    async def _close_open_work(self, to_status: str, now: datetime) -> None:
+        """Nobody can decide an approval or finish a step of a run that has ended."""
+        await self.session.execute(
+            update(Approval)
+            .where(Approval.run_id == self.run.id, Approval.status == "pending")
+            .values(status="cancelled", decided_at=now, decision_note=f"Closed because the run ended ({to_status}).")
+        )
+        await self.session.execute(
+            update(RunStep)
+            .where(RunStep.run_id == self.run.id, RunStep.status == "running")
+            .values(
+                status="failed",
+                finished_at=now,
+                error={"code": "STEP_INTERRUPTED", "message": f"The run ended ({to_status}) before this step finished."},
+            )
+        )
 
     async def record_attempt(self, kind: str, details: Dict[str, Any]) -> RunEvent:
         """Record a retry/resume claim in the run's history without changing its status.

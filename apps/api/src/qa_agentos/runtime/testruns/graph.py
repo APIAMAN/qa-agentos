@@ -1,0 +1,357 @@
+"""Graph of the test agents (``api_test``, ``browser_test``).
+
+    prepare -> plan (model) -> check_plan -> approval_gate -> execute -> verdict -> finish
+
+Only ``plan`` calls a model. Everything that decides what may run, and what the results mean, is code.
+See docs/adr/ADR-006-test-run-graph.md.
+"""
+
+from __future__ import annotations
+
+import json
+import uuid
+from dataclasses import dataclass
+from typing import Any, Dict, List, Optional, Sequence
+
+import jsonschema
+from langchain_core.runnables import RunnableConfig
+from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.graph import END, START, StateGraph
+from langgraph.graph.state import CompiledStateGraph
+from langgraph.types import interrupt
+from pydantic import ValidationError
+from sqlalchemy.ext.asyncio import AsyncSession
+from structlog import get_logger
+
+from qa_agentos.core.agent_kinds import SAVED_PLAN_INPUT
+from qa_agentos.execution_contracts import (
+    ApprovalReference,
+    ContractError,
+    ExecutionRequest,
+    ExecutionResult,
+    ExecutionStatus,
+    TestPlan,
+    execution_payload_hash,
+)
+from qa_agentos.models.domain import Run
+from qa_agentos.runtime.events import RunSupersededError, utc_now
+from qa_agentos.runtime.graph.nodes import finalize_node, generate_node, prepare_node
+from qa_agentos.runtime.graph.state import AgentState
+from qa_agentos.runtime.guard import RunGuard, RunStoppedError
+from qa_agentos.runtime.testruns.approval import approval_text, require_approval
+from qa_agentos.runtime.testruns.engine import PlanRejectedError, TargetUnavailableError, TestEngine, TestTarget
+from qa_agentos.runtime.testruns.records import (
+    find_execution,
+    finish_execution,
+    lock_active_run,
+    recorded_request,
+    recorded_result,
+    start_execution,
+)
+from qa_agentos.runtime.testruns.verdict import build_report, unknown_result
+
+logger = get_logger(__name__)
+
+#: The engine must stop at ``limits.job_timeout_ms`` itself; this is how long it may take to report that.
+JOB_TIMEOUT_GRACE_SECONDS = 30.0
+_MAX_PROBLEMS = 50
+
+
+class TestRunState(AgentState, total=False):
+    plan_document: Optional[Dict[str, Any]]
+    target: Dict[str, Any]
+    checked_plan: Dict[str, Any]
+    approval_id: Optional[str]
+    request: Dict[str, Any]
+    result: Dict[str, Any]
+
+
+@dataclass(frozen=True)
+class TestRunContext:
+    """What the nodes need besides the state (passed as ``configurable["test_run"]``)."""
+
+    __test__ = False  # not a pytest class
+
+    session: AsyncSession
+    run: Run
+    engine: TestEngine
+    attempt: int
+    guard: RunGuard
+    #: Without checkpoints a paused run would start over and ask again for a new plan.
+    can_pause: bool
+
+
+def _context(config: RunnableConfig) -> TestRunContext:
+    context: TestRunContext = config["configurable"]["test_run"]
+    return context
+
+
+def _failed(code: str, message: str, **details: Any) -> Dict[str, Any]:
+    return {"status": "failed", "error_code": code, "error_message": message, "error_details": details}
+
+
+def _check(engine: TestEngine, document: Optional[Dict[str, Any]], target: TestTarget) -> TestPlan:
+    """The exact plan to run, or :class:`PlanRejectedError` with everything that is wrong."""
+    if not isinstance(document, dict):
+        raise PlanRejectedError(["The plan is not a JSON object."])
+    errors = sorted(jsonschema.Draft202012Validator(engine.plan_schema).iter_errors(document), key=lambda e: list(map(str, e.path)))
+    if errors:
+        raise PlanRejectedError([f"/{'/'.join(str(p) for p in e.path)}: {e.message[:500]}" for e in errors[:_MAX_PROBLEMS]])
+    try:
+        return engine.check_plan(document, target)
+    except ValidationError as exc:
+        raise PlanRejectedError(
+            [f"/{'/'.join(str(p) for p in e['loc'])}: {e['msg']}" for e in exc.errors(include_input=False)][:_MAX_PROBLEMS]
+        ) from None
+
+
+async def prepare(state: TestRunState, config: RunnableConfig) -> Dict[str, Any]:
+    ctx = _context(config)
+    updates = await prepare_node(state, config)
+
+    earlier = await find_execution(ctx.session, ctx.run.id)
+    if earlier is not None:
+        # The graph starts over without its checkpoint, but tests have already been started. Continue
+        # with that execution: a new plan would hide what it may have changed.
+        request = recorded_request(earlier)
+        logger.warning("Continuing the recorded execution", run_id=str(ctx.run.id), attempt=earlier.attempt)
+        return {
+            **updates,
+            "target": TestTarget(
+                target_id=request.target_id, name=str(request.target_id), policy=request.target_policy, limits=request.limits
+            ).model_dump(mode="json"),
+            "checked_plan": request.plan.model_dump(mode="json"),
+            "approval_id": str(request.approval.approval_id) if request.approval else None,
+        }
+
+    input_payload = state.get("input_payload") or {}
+    try:
+        target = await ctx.engine.load_target(ctx.run.project_id, input_payload)
+    except TargetUnavailableError as exc:
+        return {**updates, **_failed("TARGET_UNAVAILABLE", str(exc))}
+    updates["target"] = target.model_dump(mode="json")
+    if input_payload.get(SAVED_PLAN_INPUT) is not None:
+        updates["plan_document"] = input_payload[SAVED_PLAN_INPUT]
+    return updates
+
+
+def route_after_prepare(state: TestRunState) -> str:
+    if state.get("status") == "failed":
+        return "finish"
+    if state.get("checked_plan"):
+        return "execute"
+    return "check_plan" if "plan_document" in state else "plan"
+
+
+async def plan(state: TestRunState, config: RunnableConfig) -> Dict[str, Any]:
+    planning: Any = {**state, "output_schema": _context(config).engine.plan_schema, "allowed_tools": []}
+    updates = await generate_node(planning, config)
+    return {**updates, "pending_tool_calls": [], "plan_document": updates["parsed_output"]}
+
+
+async def check_plan(state: TestRunState, config: RunnableConfig) -> Dict[str, Any]:
+    ctx = _context(config)
+    try:
+        checked = _check(ctx.engine, state.get("plan_document"), TestTarget.model_validate_json(_json(state["target"])))
+    except PlanRejectedError as exc:
+        problems = exc.problems
+    else:
+        return {
+            "checked_plan": checked.model_dump(mode="json"),
+            "error_code": None,
+            "error_message": None,
+            "error_details": None,
+        }
+
+    repairs = state.get("repair_count", 0)
+    is_saved = (state.get("input_payload") or {}).get(SAVED_PLAN_INPUT) is not None
+    if is_saved or repairs >= state.get("max_repairs", 2):
+        message = "The saved plan is not valid." if is_saved else f"The plan is still not valid after {repairs} repair(s)."
+        return _failed("PLAN_INVALID", message, problems=problems)
+    bullets = "\n".join(f"- {problem}" for problem in problems)
+    return {
+        "repair_count": repairs + 1,
+        "messages": [
+            *state.get("messages", []),
+            {
+                "role": "user",
+                "content": f"Your plan cannot be used ({len(problems)} problem(s)):\n{bullets}\n\n"
+                "Fix every problem and answer with the complete corrected plan as JSON.",
+            },
+        ],
+    }
+
+
+def route_after_check(state: TestRunState) -> str:
+    if state.get("status") == "failed":
+        return "finish"
+    return "approval_gate" if state.get("checked_plan") else "plan"
+
+
+async def approval_gate(state: TestRunState, config: RunnableConfig) -> Dict[str, Any]:
+    """Runs again from the top after every pause, so it must be safe to repeat."""
+    ctx = _context(config)
+    # The target may have changed while the run waited: check the plan against what applies now. If
+    # anything relevant changed, so does the hash, and the old approval no longer counts.
+    try:
+        target = await ctx.engine.load_target(ctx.run.project_id, state.get("input_payload") or {})
+        checked = _check(ctx.engine, state.get("plan_document"), target)
+    except TargetUnavailableError as exc:
+        return _failed("TARGET_UNAVAILABLE", str(exc))
+    except PlanRejectedError as exc:
+        return _failed("PLAN_NO_LONGER_ALLOWED", "The target changed and no longer allows this plan.", problems=exc.problems)
+
+    approval_id: Optional[uuid.UUID] = None
+    if target.policy.allow_state_changes:
+        if not ctx.can_pause:
+            return _failed("CHECKPOINTS_REQUIRED", "This run needs an approval, but checkpoints are disabled.")
+        payload_hash = execution_payload_hash(ctx.engine.engine, target.target_id, checked, target.policy)
+        text = approval_text(ctx.engine, checked, target, payload_hash)
+        approval_id = await require_approval(ctx.session, ctx.run, ctx.attempt, payload_hash, text)
+        if approval_id is None:
+            interrupt({"waiting_for": "approval", "payload_hash": payload_hash})
+    return {
+        "target": target.model_dump(mode="json"),
+        "checked_plan": checked.model_dump(mode="json"),
+        "approval_id": str(approval_id) if approval_id else None,
+    }
+
+
+def route_after_gate(state: TestRunState) -> str:
+    return "finish" if state.get("status") == "failed" else "execute"
+
+
+async def execute(state: TestRunState, config: RunnableConfig) -> Dict[str, Any]:
+    ctx = _context(config)
+    target = TestTarget.model_validate_json(_json(state["target"]))
+    checked = TestPlan.model_validate_json(_json(state["checked_plan"]))
+    payload_hash = execution_payload_hash(ctx.engine.engine, target.target_id, checked, target.policy)
+    may_change_data = target.policy.allow_state_changes
+
+    await lock_active_run(ctx.session, ctx.run, ctx.attempt)
+    if ctx.run.status == "waiting_for_approval":
+        # Someone asked for another approval through the API since the gate.
+        await ctx.session.commit()
+        interrupt({"waiting_for": "approval"})
+
+    step_number = state.get("step_count", 0) + 1
+    earlier = await find_execution(ctx.session, ctx.run.id)
+    if earlier is not None:
+        if earlier.input_data.get("payload_hash") != payload_hash:
+            await ctx.session.commit()
+            return _failed("EXECUTION_CONFLICT", "This run has already started a different plan.")
+        request, result = recorded_request(earlier), recorded_result(earlier)
+        if result is None and may_change_data:
+            result = unknown_result(
+                request,
+                ExecutionStatus.FAILED,
+                "EXECUTION_INTERRUPTED",
+                "The tests were interrupted. They may have changed data, so they were not started again.",
+                earlier.created_at,
+                utc_now(),
+            )
+            await finish_execution(ctx.session, ctx.run, earlier, ctx.attempt, result=result)
+        if result is not None:
+            await ctx.session.commit()
+            return _outcome(request, result, earlier.step_number)
+        step_number = earlier.step_number
+
+    request = ExecutionRequest(
+        execution_id=uuid.uuid4(),
+        run_id=ctx.run.id,
+        attempt=ctx.attempt,
+        engine=ctx.engine.engine,
+        target_id=target.target_id,
+        plan=checked,
+        target_policy=target.policy,
+        limits=target.limits,
+        approval=(
+            ApprovalReference(approval_id=uuid.UUID(state["approval_id"]), payload_hash=payload_hash)
+            if state.get("approval_id")
+            else None
+        ),
+    )
+    step = await start_execution(ctx.session, ctx.run, request, payload_hash, step_number)
+    timeout = target.limits.job_timeout_ms / 1000 + JOB_TIMEOUT_GRACE_SECONDS
+    try:
+        result = await ctx.guard(ctx.engine.execute(request), timeout=timeout)
+        result.check_against(request)
+    except (RunStoppedError, RunSupersededError):
+        raise
+    except TimeoutError:
+        result = _unknown(request, step.created_at, ExecutionStatus.TIMED_OUT, "EXECUTION_TIMED_OUT", "The tests did not finish in time.")
+    except ContractError as exc:
+        logger.error("Runner result refused", run_id=str(ctx.run.id), code=exc.code, error=exc.message)
+        result = _unknown(request, step.created_at, ExecutionStatus.FAILED, "RESULT_INVALID", "The runner's result was not valid.")
+    except Exception as exc:
+        logger.error("Test engine failed", run_id=str(ctx.run.id), error_type=type(exc).__name__)
+        if not may_change_data:
+            # Safe to repeat: let the worker retry it.
+            await finish_execution(
+                ctx.session, ctx.run, step, ctx.attempt, error={"code": "ENGINE_ERROR", "message": type(exc).__name__}
+            )
+            raise
+        result = _unknown(
+            request,
+            step.created_at,
+            ExecutionStatus.FAILED,
+            "ENGINE_ERROR",
+            "The test engine failed. The tests may have changed data, so they were not started again.",
+        )
+    await finish_execution(ctx.session, ctx.run, step, ctx.attempt, result=result)
+    return _outcome(request, result, step_number)
+
+
+def _unknown(request: ExecutionRequest, started: Any, status: ExecutionStatus, code: str, message: str) -> ExecutionResult:
+    return unknown_result(request, status, code, message, started, utc_now())
+
+
+def _outcome(request: ExecutionRequest, result: ExecutionResult, step_number: int) -> Dict[str, Any]:
+    return {
+        "request": request.model_dump(mode="json", exclude={"credentials"}),
+        "result": result.model_dump(mode="json"),
+        "step_count": step_number,
+    }
+
+
+def route_after_execute(state: TestRunState) -> str:
+    return "finish" if state.get("status") == "failed" else "verdict"
+
+
+async def verdict(state: TestRunState, config: RunnableConfig) -> Dict[str, Any]:
+    """The run succeeds whatever the tests found; the verdict is in its output."""
+    report = build_report(
+        ExecutionRequest.from_json(_json(state["request"])), ExecutionResult.from_json(_json(state["result"]))
+    )
+    return {"status": "succeeded", "final_output": report.model_dump(mode="json")}
+
+
+def _json(value: Any) -> str:
+    return json.dumps(value)
+
+
+def build_test_run_graph(
+    checkpointer: Optional[BaseCheckpointSaver[Any]] = None,
+    interrupt_after: Optional[Sequence[str]] = None,
+) -> CompiledStateGraph[Any, Any]:
+    graph = StateGraph(TestRunState)
+    graph.add_node("prepare", prepare)
+    graph.add_node("plan", plan)
+    graph.add_node("check_plan", check_plan)
+    graph.add_node("approval_gate", approval_gate)
+    graph.add_node("execute", execute)
+    graph.add_node("verdict", verdict)
+    graph.add_node("finish", finalize_node)
+
+    def routes(*names: str) -> List[str]:
+        return [*names, "finish"]
+
+    graph.add_edge(START, "prepare")
+    graph.add_conditional_edges("prepare", route_after_prepare, routes("plan", "check_plan", "execute"))
+    graph.add_edge("plan", "check_plan")
+    graph.add_conditional_edges("check_plan", route_after_check, routes("plan", "approval_gate"))
+    graph.add_conditional_edges("approval_gate", route_after_gate, routes("execute"))
+    graph.add_conditional_edges("execute", route_after_execute, routes("verdict"))
+    graph.add_edge("verdict", "finish")
+    graph.add_edge("finish", END)
+    return graph.compile(checkpointer=checkpointer, interrupt_after=list(interrupt_after) if interrupt_after else None)

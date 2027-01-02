@@ -8,7 +8,7 @@ from __future__ import annotations
 import asyncio
 import uuid
 from abc import ABC, abstractmethod
-from typing import Any, Dict, Optional, Set
+from typing import Any, Dict, Mapping, Optional, Set
 
 from qa_agentos.core.config import Settings
 from qa_agentos.core.config import settings as global_settings
@@ -25,6 +25,7 @@ from qa_agentos.runtime.events import (
 from qa_agentos.runtime.executor import OutputSink, RunExecutor
 from qa_agentos.runtime.gateway.client import LiteLLMClient
 from qa_agentos.runtime.gateway.resolution import ModelResolver, ProviderPolicy
+from qa_agentos.runtime.testruns import TestEngine
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from structlog import get_logger
@@ -68,6 +69,7 @@ class InlineDispatcher(RunDispatcher):
         checkpointer: Optional[Any] = None,
         output_sink: Optional[OutputSink] = None,
         tool_implementations: Optional[Dict[str, Any]] = None,
+        test_engines: Optional[Mapping[str, TestEngine]] = None,
     ) -> None:
         self.session_factory = session_factory
         self.output_sink = output_sink
@@ -76,6 +78,7 @@ class InlineDispatcher(RunDispatcher):
 
             tool_implementations = make_tool_implementations(session_factory)
         self.tool_implementations = tool_implementations
+        self.test_engines = test_engines
         self.litellm_client = litellm_client
         self.model_resolver = model_resolver
         from langgraph.checkpoint.memory import MemorySaver
@@ -163,6 +166,7 @@ class InlineDispatcher(RunDispatcher):
                     output_sink=self.output_sink,
                     output_transform=run_output_transform,
                     tool_implementations=self.tool_implementations,
+                    test_engines=self.test_engines,
                 )
                 await executor.execute_run(run)
                 await commit_and_publish(session)

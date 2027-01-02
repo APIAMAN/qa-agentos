@@ -200,7 +200,7 @@ async def generate_node(state: AgentState, config: RunnableConfig) -> Dict[str, 
 
     try:
         # Call model gateway
-        result = await client.chat_completion(
+        call = client.chat_completion(
             model=resolved_model,
             messages=chat_messages,
             temperature=state.get("parameters", {}).get("temperature", 0.1),
@@ -208,6 +208,8 @@ async def generate_node(state: AgentState, config: RunnableConfig) -> Dict[str, 
             structured_output=structured_output,
             json_mode=tool_turn,
         )
+        guard = configurable.get("guard")
+        result = await (guard(call) if guard else call)
 
         # Track tokens and usage accurately from provider response; do not fabricate missing tokens
         usage_obj = result.usage

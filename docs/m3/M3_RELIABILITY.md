@@ -103,7 +103,7 @@ late enqueue acknowledgement cannot overwrite the owner recorded by a claim.
 
 | Class | Examples | Worker behaviour |
 |---|---|---|
-| Permanent | `MODEL_GATEWAY_AUTH_FAILED`, `MODEL_REQUEST_REJECTED`, `MODEL_STRUCTURED_OUTPUT_UNSUPPORTED`, `NO_MODEL_FOR_CAPABILITY`, `ValueError`/`KeyError`/schema errors, recursion limit, `TOOL_INTERRUPTED`, `PAUSED_WITHOUT_APPROVAL` | Run → `failed` with the error code; `NonRetryableException` (no Hatchet retry) |
+| Permanent | `MODEL_GATEWAY_AUTH_FAILED`, `MODEL_REQUEST_REJECTED`, `MODEL_STRUCTURED_OUTPUT_UNSUPPORTED`, `NO_MODEL_FOR_CAPABILITY`, `ValueError`/`KeyError`/schema errors, recursion limit, `TOOL_INTERRUPTED`, `PAUSED_WITHOUT_APPROVAL`, `UNKNOWN_AGENT_KIND` | Run → `failed` with the error code; `NonRetryableException` (no Hatchet retry) |
 | Retryable | `MODEL_GATEWAY_TIMEOUT`, `MODEL_GATEWAY_UNAVAILABLE`, `MODEL_RATE_LIMITED`, `MODEL_UPSTREAM_ERROR`, `MODEL_RESPONSE_INVALID`, DB/network errors | Run stays active (resumable); exception re-raised so Hatchet retries |
 | Retryable on last attempt | any of the above when `attempt_number >= HATCHET_TASK_RETRIES + 1` | Run → `failed` with `RETRIES_EXHAUSTED` (`error.last_error_code` keeps the cause) |
 | Abandoned | worker killed with no retry left, task timeout on the last attempt, lost cleanup | Reaper → `failed` with `EXECUTION_STALE` |
@@ -134,7 +134,7 @@ The existing `outbox_sweeper` cron (every `HATCHET_SWEEPER_INTERVAL_SECONDS`) no
    the outbox sweeper re-enqueues them (duplicate deliveries are harmless).
 
 All steps use `FOR UPDATE SKIP LOCKED` and are idempotent. Heartbeats (`runs.heartbeat_at`) are
-written at claim time, after every superstep and on every step record.
+written at claim time, after every superstep, on every step record and during model calls and test jobs.
 
 Manual recovery: a failed/stale run can be re-executed with `POST /v1/runs/{id}/replay`.
 
@@ -180,6 +180,7 @@ row) but is recorded on the terminal event: `payload.artifact_status = "failed"`
 | `RUN_STALE_AFTER_SECONDS` | unset → `HATCHET_TASK_TIMEOUT_MINUTES*60 + 300` | Stale-run threshold (min 60 s) |
 | `WORKER_CHECKPOINTER_ENABLED` | `true` | PostgreSQL checkpoints in the Hatchet worker |
 | `HATCHET_TASK_RETRIES` | `2` | Total attempts = retries + 1 (drives `RETRIES_EXHAUSTED`) |
+| `RUN_CHECK_INTERVAL_SECONDS` | `3` | How often a model call or test job in progress writes the heartbeat and checks for cancellation |
 | `WORKER_POOLS` | `agent,api,browser` | Kinds of runs a worker executes; an unknown or empty value stops the worker at start-up |
 
 **Worker pools.** `runs.resolved_agent.kind` (the agent's type when the run was created) selects the
@@ -235,17 +236,22 @@ idempotent and a non-idempotent tool, tool start events, pool routing for new, r
 
 Checked by hand on 2027-01-02 against a live Hatchet v0.111.0 engine, with one worker process per pool and
 a mock model: new runs of every kind, a resume after a quick and after a late approval, a swept run and a
-run whose worker was killed all ran in the right pool and succeeded. A cancelled run ended at once in the
-database, but its job kept running (see limitations).
+run whose worker was killed all ran in the right pool and succeeded.
+
+`apps/api/tests/test_test_run_graph.py` covers the test-run graph ([ADR-006](../adr/ADR-006-test-run-graph.md))
+with a fake engine: plan repair, saved plans, the approval gate, changed targets, crashes at each step, lost
+checkpoints, time limits, cancellation and the verdict. Checked by hand on 2027-01-02 against a live Hatchet
+v0.111.0 engine: a model call and a test job each stopped within 2 s of cancelling; after a worker was
+killed, read-only tests ran again and data-changing tests ended `inconclusive` after a single start.
 
 ## Known limitations
 
 - **Live Hatchet checks are manual.** They need the Hatchet stack and are not part of CI; how to run
   them is described in `HANDOFF.md`.
-- **Cancelling a run does not stop its Hatchet job in the Compose stacks.** The dispatcher cancels through
-  Hatchet's REST API, and both Compose files run only `hatchet-engine`, which does not serve it. The run is
-  `cancelled` immediately and the worker stops at its next step boundary, but a model or tool call in
-  progress runs to its end.
+- **Hatchet's own cancel signal does not work in the Compose stacks.** The dispatcher sends it through
+  Hatchet's REST API, and both Compose files run only `hatchet-engine`, which does not serve it. Workers
+  therefore check the run themselves every `RUN_CHECK_INTERVAL_SECONDS` during model calls and test jobs,
+  and stop the work. A tool call in progress is not checked and runs to its end or its own timeout.
 - **The checkpoint fence is check-then-write.** The attempt is read immediately before each
   checkpoint write; a claim landing in the few milliseconds between the read and the write can still
   let one stale write through. Closing it completely requires the checkpoint write and a `runs` row

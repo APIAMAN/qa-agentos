@@ -1,6 +1,6 @@
 from typing import FrozenSet, Optional
 
-from pydantic import SecretStr, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -62,6 +62,8 @@ class Settings(BaseSettings):
     # Unset = one task timeout plus a 5-minute grace period; a healthy attempt refreshes its
     # heartbeat after every graph superstep and can never outlive the task timeout.
     RUN_STALE_AFTER_SECONDS: Optional[int] = None
+    # How often a model call or test job in progress checks whether its run was cancelled.
+    RUN_CHECK_INTERVAL_SECONDS: float = Field(default=3.0, gt=0, le=60)
     # Durable LangGraph checkpoints for the Hatchet worker (PostgreSQL, schema "langgraph").
     WORKER_CHECKPOINTER_ENABLED: bool = True
 

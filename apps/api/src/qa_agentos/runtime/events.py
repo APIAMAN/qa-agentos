@@ -84,6 +84,29 @@ async def publish_committed_run_events(session: AsyncSession) -> int:
     return len(committed)
 
 
+def queue_step_event(session: AsyncSession, step: RunStep, project_id: uuid.UUID, event: str) -> None:
+    """Queue ``step.started``, ``step.completed`` or ``step.failed`` for publishing after the commit."""
+    from qa_agentos.runtime.pubsub import RunEventPayload
+
+    queue_run_event(
+        session,
+        RunEventPayload(
+            event=event,
+            run_id=str(step.run_id),
+            project_id=str(project_id),
+            timestamp=(step.finished_at or utc_now()).isoformat(),
+            data={
+                "step_id": str(step.id),
+                "step_number": step.step_number,
+                "step_type": step.step_type,
+                "node": step.node,
+                "status": step.status,
+                "attempt": step.attempt,
+            },
+        ),
+    )
+
+
 async def commit_and_publish(session: AsyncSession) -> None:
     """Commit the session, then publish the live events that commit made true."""
     await session.commit()

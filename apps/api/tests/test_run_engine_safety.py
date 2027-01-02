@@ -548,8 +548,9 @@ async def test_kind_is_fixed_when_the_run_is_created(env):  # noqa: F811
 
 
 async def test_executor_keeps_the_kind_when_it_resolves_the_model_itself(env):  # noqa: F811
-    run_id = await make_run(env, resolved_agent={"slug": "x", "kind": "browser_test"})
+    run_id = await make_run(env, resolved_agent={"slug": "x", "kind": "generic_react"})
     async with env["sf"]() as s:
+        (await s.get(AgentDefinition, env["version"].agent_id)).agent_type = "api_test"  # changed after creation
         run = await s.get(Run, run_id)
         from qa_agentos.runtime.gateway.resolution import ResolvedModel
 
@@ -559,7 +560,7 @@ async def test_executor_keeps_the_kind_when_it_resolves_the_model_itself(env):  
     resolver = MagicMock()
     resolver.resolve = AsyncMock(return_value=model)
     await run_worker(env, run_id, FakeGateway(always(VALID_OUTPUT)), attempt=1, wf="wf-1", model_resolver=resolver)
-    assert (await load(env, run_id))["run"].resolved_agent["kind"] == "browser_test"
+    assert (await load(env, run_id))["run"].resolved_agent["kind"] == "generic_react"
 
 
 def test_worker_registers_only_the_tasks_of_its_pools():

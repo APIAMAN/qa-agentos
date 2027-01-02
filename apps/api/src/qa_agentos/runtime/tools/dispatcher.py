@@ -23,8 +23,7 @@ from sqlalchemy.orm.attributes import flag_modified
 from structlog import get_logger
 
 from qa_agentos.models.domain import AgentVersion, RunStep, ToolDefinition
-from qa_agentos.runtime.events import commit_and_publish, queue_run_event
-from qa_agentos.runtime.pubsub import RunEventPayload
+from qa_agentos.runtime.events import commit_and_publish, queue_step_event
 from qa_agentos.runtime.tools.builtin.logparse import log_parse
 from qa_agentos.runtime.tools.builtin.util import echo
 from qa_agentos.runtime.tools.errors import (
@@ -374,23 +373,7 @@ class ToolDispatcher:
 
     async def _save_step(self, step: RunStep, context: ToolExecutionContext, event: str) -> None:
         await self._session.flush()
-        queue_run_event(
-            self._session,
-            RunEventPayload(
-                event=event,
-                run_id=str(context.run_id),
-                project_id=str(context.project_id),
-                timestamp=(step.finished_at or datetime.now(timezone.utc)).isoformat(),
-                data={
-                    "step_id": str(step.id),
-                    "step_number": step.step_number,
-                    "step_type": step.step_type,
-                    "node": step.node,
-                    "status": step.status,
-                    "attempt": step.attempt,
-                },
-            ),
-        )
+        queue_step_event(self._session, step, context.project_id, event)
         if self._commit_on_record:
             await commit_and_publish(self._session)
 

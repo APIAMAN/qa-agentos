@@ -10,7 +10,7 @@ from __future__ import annotations
 import uuid
 from contextlib import AbstractAsyncContextManager, nullcontext
 from dataclasses import dataclass
-from typing import Any, Callable, Collection, Dict, List, Optional
+from typing import Any, Callable, Collection, Dict, List, Mapping, Optional
 
 import jsonschema
 import jwt
@@ -40,6 +40,7 @@ from qa_agentos.runtime.gateway.client import LiteLLMClient
 from qa_agentos.runtime.gateway.errors import ModelGatewayError
 from qa_agentos.runtime.gateway.resolution import ModelResolver, ProviderPolicy
 from qa_agentos.runtime.graph.checkpointer import postgres_checkpointer
+from qa_agentos.runtime.testruns import TestEngine
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from structlog import get_logger
@@ -253,6 +254,7 @@ async def execute_agent_run(
     checkpointer_factory: Optional[Callable[[], AbstractAsyncContextManager[Any]]] = None,
     output_sink: Optional[OutputSink] = run_output_sink,
     tool_implementations: Optional[Dict[str, Any]] = None,
+    test_engines: Optional[Mapping[str, TestEngine]] = None,
 ) -> Dict[str, Any]:
     """Execute a run with fenced claims, durable checkpoints and guaranteed terminal states."""
     run_id_val = input_data.get("run_id") if isinstance(input_data, dict) else None
@@ -304,6 +306,7 @@ async def execute_agent_run(
                             if tool_implementations is not None
                             else make_tool_implementations(session_factory)
                         ),
+                        test_engines=test_engines,
                     )
                     result = await executor.execute_run(run)
         except NonRetryableException:
